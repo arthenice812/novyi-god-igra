@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+</head>
+<body>
+<title>Свои люди</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@500;700;900&display=swap">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* Layout: зимняя студия игрового шоу. Три роли одной страницы: «Экран» (демонстрация в Zoom), «Пульт ведущей» (ответы, управление)
+   и «Телефон» (игроки заходят по QR и отвечают). Тема одна (ночная), выбрана намеренно: это сцена шоу. */
+:root{
+  --night:#0e1631;
+  --night-2:#16214a;
+  --cell:#1d2c63;
+  --cell-hi:#28397c;
+  --line:#33468f;
+  --snow:#f3f1ff;
+  --muted:#a9b2d9;
+  --gold:#f2c14e;
+  --tangerine:#ff8a3d;
+  --mint:#3ddc97;
+  --rose:#ff5d73;
+  --display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--night);color:var(--snow);font-family:var(--body);font-size:16px;line-height:1.45;
+  background-image:radial-gradient(1200px 600px at 80% -10%, #22337a 0%, transparent 60%),radial-gradient(900px 500px at -10% 110%, #1a2b5e 0%, transparent 60%);
+  background-attachment:fixed;}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:80}
+.wrap{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding-block:16px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:18px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;justify-content:space-between}
+.logo{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.logo h1{margin:0;font-family:var(--display);font-weight:900;font-size:clamp(26px,3.4vw,40px);letter-spacing:-.01em;line-height:1}
+.logo h1 span{color:var(--tangerine)}
+.logo small{color:var(--muted);font-size:13px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tbtn{background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;color:var(--snow)}
+.tbtn:hover{border-color:var(--gold);color:var(--gold)}
+.tbtn.on{border-color:var(--gold);color:var(--gold)}
+.conn{display:inline-flex;align-items:center;gap:8px;font-size:13px;border-radius:999px;padding:6px 12px;background:#ff5d7322;color:var(--rose)}
+.conn::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.conn.on{background:#3ddc9722;color:var(--mint)}
+.conn.mid{background:#f2c14e22;color:var(--gold)}
+
+.rounds{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line)}
+.rtab{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-family:var(--display);font-weight:500;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.rtab[aria-selected="true"]{color:var(--snow);border-bottom-color:var(--tangerine)}
+.rtab .done{color:var(--mint);margin-left:6px}
+.demo-note{font-size:13px;color:var(--muted)}
+.demo-note b{color:var(--gold);font-weight:600}
+
+main.grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px;align-items:start}
+@media (max-width:980px){main.grid{grid-template-columns:minmax(0,1fr)}}
+.chooser{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--muted);margin-bottom:12px;flex-wrap:wrap}
+.chooser strong{color:var(--gold);font-family:var(--display);font-weight:700;font-size:16px}
+
+.board{display:grid;grid-template-columns:minmax(150px,1.5fr) repeat(5,minmax(0,1fr));gap:8px}
+.theme{background:var(--night-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;min-height:74px;min-width:0}
+.theme .em{font-size:24px;flex:none}
+.theme .tn{font-family:var(--display);font-weight:700;font-size:14px;line-height:1.2;text-wrap:balance}
+.theme .tn small{display:block;font-family:var(--body);font-weight:400;font-size:12px;color:var(--muted);margin-top:3px}
+.cell{background:linear-gradient(180deg,var(--cell-hi),var(--cell));border:1px solid var(--line);border-radius:10px;min-height:74px;display:grid;place-items:center;
+  font-family:var(--display);font-weight:900;font-size:clamp(18px,2vw,28px);color:var(--gold);letter-spacing:-.01em;
+  transition:transform .15s ease, box-shadow .15s ease;font-variant-numeric:tabular-nums;position:relative}
+button.cell:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px -8px #000a, 0 0 0 2px var(--gold) inset}
+.cell.used,.cell:disabled{background:transparent;border-style:dashed;color:transparent}
+.cell.used::after,.cell:disabled::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:var(--line);font-size:20px}
+.cell .sp{position:absolute;top:4px;right:6px;font-size:13px}
+@media (max-width:700px){
+  .board{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .theme{grid-column:1/-1;min-height:0;padding:10px 12px}
+  .cell{min-height:56px;font-size:16px}
+}
+.round-done{margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--night-2);border:1px solid var(--mint);border-radius:12px;padding:14px 16px}
+.round-done p{margin:0;flex:1;min-width:200px}
+
+.scores{background:var(--night-2);border:1px solid var(--line);border-radius:14px;padding:14px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+.scores h2{margin:0 0 10px;font-family:var(--display);font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.prow{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;transition:background .3s}
+.prow.is-chooser{background:#f2c14e1f}
+.prow.flash-up{background:#3ddc9733}
+.prow.flash-down{background:#ff5d7333}
+.prow .rk{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
+.prow .nm{background:none;border:0;padding:0;text-align:left;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prow .nm .ph{font-size:11px;margin-left:4px;opacity:.8}
+.prow button.nm:hover{color:var(--gold)}
+.prow .sc{font-family:var(--display);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;text-align:right;min-width:48px}
+.prow .sc.neg{color:var(--rose)}
+.adj{display:flex;gap:2px}
+.adj button{width:24px;height:24px;border-radius:6px;border:1px solid var(--line);background:transparent;font-size:13px;line-height:1;color:var(--muted);padding:0}
+.adj button:hover{color:var(--snow);border-color:var(--snow)}
+.scores .hint{font-size:12px;color:var(--muted);margin:10px 0 0}
+
+.overlay{position:fixed;inset:0;z-index:40;background:#070c1fe6;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;
+  padding-block:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.modal{position:relative;width:min(1040px,100%);max-height:100%;overflow:auto;background:var(--night-2);border:1px solid var(--line);border-radius:18px;padding:28px clamp(18px,4vw,44px) 30px;
+  display:flex;flex-direction:column;gap:18px;animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+.modal.calm{animation:none}
+.close{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:transparent;font-size:18px}
+.close:hover{border-color:var(--snow)}
+.qmeta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted);padding-right:44px}
+.qmeta .price{font-family:var(--display);font-weight:900;color:var(--gold);font-size:22px}
+.qtext{font-family:var(--display);font-weight:700;font-size:clamp(22px,3.2vw,38px);line-height:1.2;text-wrap:balance;margin:0}
+.modal .qtext{font-size:clamp(20px,2.4vw,30px)}
+.atext{font-family:var(--display);font-weight:900;font-size:clamp(26px,4vw,48px);line-height:1.15;color:var(--mint);margin:0;text-wrap:balance;animation:pop .4s ease}
+.modal .atext{font-size:clamp(22px,3vw,36px)}
+.hostans{border:1px dashed var(--gold);border-radius:12px;padding:12px 16px;background:#f2c14e12}
+.hostans .lbl{color:var(--gold)}
+.hostans p{margin:0;font-size:20px;font-weight:600}
+.answerer{font-size:16px;color:var(--muted)}
+.answerer b{color:var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:12px;padding:12px 20px;font-weight:600;font-size:16px;background:var(--snow);color:var(--night)}
+.btn.gold{background:var(--gold)}
+.btn.tang{background:var(--tangerine);color:#1b0d00}
+.btn.ok{background:var(--mint);color:#032515}
+.btn.bad{background:var(--rose);color:#2a0008}
+.btn.ghost{background:transparent;color:var(--snow);border:1px solid var(--line)}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;filter:none}
+.lbl{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--cell);border-radius:999px;padding:8px 14px;font-weight:500;font-size:15px}
+.chip:hover{border-color:var(--mint);color:var(--mint)}
+.chip[aria-pressed="true"]{background:var(--gold);color:var(--night);border-color:var(--gold)}
+.timer{display:flex;align-items:center;gap:12px;margin-left:auto}
+.timer svg{width:54px;height:54px;transform:rotate(-90deg)}
+.timer .num{font-family:var(--display);font-weight:700;font-size:20px;min-width:2.2ch;font-variant-numeric:tabular-nums}
+.timer.low .num{color:var(--rose)}
+.small-btn{background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;color:var(--muted)}
+
+/* Лента ответов с телефонов (пульт) */
+.feed{background:var(--night);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.feed ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.feed li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;background:var(--cell)}
+.feed li.no{opacity:.45;text-decoration:line-through}
+.feed .n{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.feed .who{font-weight:600}
+.feed .txt{color:var(--snow);font-weight:400;overflow-wrap:anywhere}
+.feed .ms{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.feed .acts{display:flex;gap:6px}
+.feed .acts button{width:34px;height:34px;border-radius:8px;border:0;font-weight:700}
+.feed .acts .y{background:var(--mint);color:#032515}
+.feed .acts .x{background:var(--rose);color:#2a0008}
+.feed .empty{color:var(--muted);font-size:14px;margin:0}
+
+.special{text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;padding-block:10px}
+.special .big{font-size:clamp(70px,12vw,140px);line-height:1;animation:wobble 1s ease}
+@keyframes wobble{0%{transform:scale(.2) rotate(-20deg)}60%{transform:scale(1.15) rotate(8deg)}100%{transform:none}}
+.special h2{margin:0;font-family:var(--display);font-weight:900;font-size:clamp(28px,5vw,64px);color:var(--tangerine);letter-spacing:-.01em}
+.special p{margin:0;max-width:56ch;font-size:clamp(17px,1.8vw,22px);color:var(--snow)}
+.special .chips{justify-content:center}
+.bet{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.bet input{width:130px;background:var(--night);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--snow);font:600 18px var(--body)}
+
+.media{display:flex;justify-content:center}
+.media img{max-width:min(520px,100%);max-height:50vh;border-radius:8px;box-shadow:0 18px 40px -12px #000c}
+.media audio{width:min(420px,100%)}
+.polaroid{background:#f7f3ea;color:#2b2b2b;padding:14px 14px 10px;border-radius:4px;transform:rotate(-2deg);box-shadow:0 18px 40px -12px #000c;text-align:center;max-width:100%;margin:0}
+.polaroid .pic{width:min(340px,70vw);aspect-ratio:4/3;max-width:100%;background:#cfd8e8;display:grid;place-items:center;font-size:clamp(38px,7vw,64px);letter-spacing:.1em;border-radius:2px}
+.polaroid figcaption{font-size:13px;margin-top:8px;color:#555}
+.voice{display:flex;align-items:center;gap:14px;background:var(--cell);border:1px solid var(--line);border-radius:999px;padding:10px 20px 10px 10px;max-width:100%}
+.voice .play{width:46px;height:46px;border-radius:50%;border:0;background:var(--gold);color:var(--night);font-size:18px;flex:none;display:grid;place-items:center}
+.wave{display:flex;gap:3px;align-items:center;height:36px}
+.wave i{display:block;width:4px;border-radius:2px;background:var(--muted)}
+.voice.playing .wave i{background:var(--gold);animation:bar .6s ease-in-out infinite alternate}
+@keyframes bar{to{transform:scaleY(.35)}}
+.voice small{color:var(--muted);font-size:12px}
+.sketch{background:#fffdf7;border-radius:6px;padding:10px;box-shadow:0 18px 40px -12px #000c;transform:rotate(1.5deg);text-align:center;color:#555;font-size:13px}
+.sketch svg{width:min(260px,60vw);height:auto;display:block}
+.emojis{font-size:clamp(56px,10vw,110px);letter-spacing:.15em;text-align:center}
+
+.info{gap:16px}
+.info h2{margin:0;font-family:var(--display);font-weight:700;font-size:clamp(22px,3vw,30px);padding-right:44px}
+.info h3{margin:6px 0 0;font-family:var(--display);font-weight:500;font-size:16px;color:var(--gold)}
+.info p,.info li{max-width:72ch}
+.info ul,.info ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.info code{background:var(--night);padding:1px 6px;border-radius:6px}
+.tablewrap{overflow-x:auto}
+.plan{border-collapse:collapse;width:100%;min-width:480px;font-size:15px}
+.plan td,.plan th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.plan th{font-weight:500;color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+.plan td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--gold)}
+.specials-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.specials-grid div{background:var(--cell);border-radius:12px;padding:12px 14px}
+.specials-grid b{display:block;margin-bottom:4px}
+.bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.bank section{background:var(--cell);border-radius:12px;padding:14px 16px;min-width:0}
+.bank h4{margin:0 0 4px;font-family:var(--display);font-size:15px;font-weight:700}
+.bank .kind{font-size:12px;color:var(--muted);margin:0 0 8px}
+.bank ol{font-size:14px;gap:4px}
+textarea{width:100%;min-height:300px;background:var(--night);border:1px solid var(--line);border-radius:12px;color:var(--snow);font:16px/1.6 var(--body);padding:12px 14px;resize:vertical}
+
+.final-card{background:var(--night-2);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,32px);display:flex;flex-direction:column;gap:18px}
+.final-card h2{margin:0;font-family:var(--display);font-weight:900;font-size:clamp(26px,4vw,44px)}
+.final-card .theme-name{color:var(--tangerine)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.steps span{border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.steps span.on{border-color:var(--gold);color:var(--gold)}
+.ftable{border-collapse:collapse;width:100%;min-width:480px}
+.ftable td,.ftable th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+.ftable th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:500}
+.ftable input[type=number]{width:110px;background:var(--night);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--snow);font:600 15px var(--body)}
+.ftable input[type=checkbox]{width:22px;height:22px;accent-color:var(--mint)}
+.ftable .num{font-variant-numeric:tabular-nums;font-family:var(--display);font-size:14px}
+
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;flex-wrap:wrap}
+.pod{display:flex;flex-direction:column;align-items:center;gap:8px;width:160px}
+.pod .nm{font-family:var(--display);font-weight:700;font-size:18px;text-align:center}
+.pod .pts{color:var(--gold);font-family:var(--display);font-weight:900}
+.pod .block{width:100%;border-radius:12px 12px 0 0;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:38px;color:var(--night)}
+.pod.p1 .block{height:170px;background:var(--gold)}
+.pod.p2 .block{height:120px;background:#d9def0}
+.pod.p3 .block{height:90px;background:var(--tangerine)}
+.noms{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.noms div{background:var(--cell);border-radius:12px;padding:12px 14px}
+.noms b{display:block}
+.noms span{color:var(--muted);font-size:14px}
+
+.landing{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:24px;padding-block:6vh 40px}
+.landing .hero h1{font-family:var(--display);font-weight:900;font-size:clamp(40px,8vw,88px);margin:0;line-height:1;letter-spacing:-.02em}
+.landing .hero h1 span{color:var(--tangerine)}
+.landing .hero p{color:var(--muted);font-size:18px;margin:12px 0 0;max-width:62ch}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.role{background:var(--night-2);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:left;display:flex;flex-direction:column;gap:8px;transition:border-color .15s, transform .15s}
+.role:hover{border-color:var(--gold);transform:translateY(-2px)}
+.role .ic{font-size:40px}
+.role b{font-family:var(--display);font-size:20px}
+.role span{color:var(--muted)}
+.howto{background:var(--night-2);border:1px solid var(--line);border-radius:14px;padding:18px 22px}
+.howto h2{margin:0 0 10px;font-family:var(--display);font-size:16px;color:var(--gold);font-weight:500}
+.howto ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+
+/* Экран */
+.scr{min-height:100%;display:flex;flex-direction:column;gap:18px}
+.scr-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.scr-round{font-family:var(--display);font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-size:clamp(13px,1.2vw,16px)}
+.scr-main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+@media (max-width:980px){.scr-main{grid-template-columns:minmax(0,1fr)}}
+.scr .board .cell{min-height:clamp(64px,9vh,110px);font-size:clamp(20px,2.4vw,40px)}
+.scr .board .theme{min-height:clamp(64px,9vh,110px)}
+.scr .board .theme .tn{font-size:clamp(13px,1.2vw,18px)}
+.scr .scores .prow{grid-template-columns:22px minmax(0,1fr) auto}
+.qrbox{margin-top:12px;display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.qrbox .qr{background:#fff;padding:6px;border-radius:8px;flex:none;line-height:0}
+.qrbox .qr img,.qrbox .qr canvas{width:96px!important;height:96px!important}
+.qrbox p{margin:0;font-size:13px;color:var(--muted)}
+.qrbig{display:flex;flex-direction:column;align-items:center;gap:20px}
+.qrbig .qr{background:#fff;padding:18px;border-radius:18px;line-height:0}
+.qrbig .qr img,.qrbig .qr canvas{width:min(44vh,70vw)!important;height:min(44vh,70vw)!important}
+.joined{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:900px}
+.joined span{background:var(--cell);border-radius:999px;padding:6px 14px;font-weight:600}
+.joined span.off{opacity:.35}
+.stage-full{position:fixed;inset:0;z-index:40;background:var(--night);background-image:radial-gradient(1000px 500px at 50% -10%, #22337a 0%, transparent 65%);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(16px,3vh,32px);text-align:center;
+  padding-block:max(24px,env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-bottom,0px));
+  padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));overflow:auto}
+.stage-full .qtext{font-size:clamp(26px,4.2vw,64px);max-width:22ch}
+.stage-full .atext{font-size:clamp(30px,5vw,76px);max-width:20ch}
+.stage-full .qmeta{justify-content:center;padding-right:0;font-size:clamp(14px,1.4vw,20px)}
+.stage-full .qmeta .price{font-size:clamp(22px,2.6vw,40px)}
+.stage-full .timer{margin-left:0}
+.stage-full .timer svg{width:clamp(54px,7vw,96px);height:clamp(54px,7vw,96px)}
+.stage-full .timer .num{font-size:clamp(20px,2.4vw,36px)}
+.stage-full .answerer{font-size:clamp(16px,1.8vw,26px)}
+.stage-full .sent{color:var(--muted);font-size:clamp(14px,1.4vw,20px)}
+.wait{display:grid;place-items:center;min-height:60vh;text-align:center;color:var(--muted)}
+.wait b{display:block;font-family:var(--display);font-size:clamp(22px,3vw,34px);color:var(--snow);margin-bottom:10px}
+.starter{position:fixed;inset:0;z-index:90;background:#070c1ff2;display:grid;place-items:center;text-align:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.starter div{display:flex;flex-direction:column;gap:14px;align-items:center;max-width:520px}
+.starter p{color:var(--muted);margin:0}
+
+/* Телефон */
+.phone{position:relative;z-index:1;max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:16px;
+  padding-block:16px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ph-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ph-head .logo h1{font-size:22px}
+.ph-me{text-align:right}
+.ph-me b{display:block;font-family:var(--display);font-size:15px}
+.ph-me span{color:var(--gold);font-family:var(--display);font-weight:900;font-variant-numeric:tabular-nums}
+.ph-me small{color:var(--muted);font-size:12px}
+.ph-card{background:var(--night-2);border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.ph-card h2{margin:0;font-family:var(--display);font-size:22px;line-height:1.2;text-wrap:balance}
+.ph-card .qmeta{padding-right:0}
+.ph-card .q{font-size:19px;font-weight:600;margin:0;text-wrap:balance}
+.ph-card p{margin:0}
+.ph-card .muted{color:var(--muted)}
+.ph-card .big-em{font-size:64px;text-align:center;line-height:1}
+.ph-card input[type=text],.ph-card input[type=number]{width:100%;background:var(--night);border:1px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--snow);font:600 20px var(--body)}
+.ph-card .btn{width:100%;padding:16px;font-size:18px}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.names button{background:var(--cell);border:1px solid var(--line);border-radius:14px;padding:14px 10px;font-weight:600;font-size:17px}
+.names button:hover{border-color:var(--gold)}
+.names button.taken{opacity:.5}
+.ph-status{font-size:13px;color:var(--muted);text-align:center}
+.ph-status.err{color:var(--rose)}
+.ok-badge{display:flex;align-items:center;gap:10px;background:#3ddc9722;color:var(--mint);border-radius:14px;padding:14px 16px;font-weight:600}
+.ph-timer{font-family:var(--display);font-weight:700;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ph-timer.low{color:var(--rose)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<canvas id="snow"></canvas>
+<canvas id="confetti"></canvas>
+<div id="app"></div>
+<div class="overlay" id="overlay" hidden></div>
+
+<script>
+/* ===================== ДЕМО-ВОПРОСЫ =====================
+   Настоящие вопросы НЕ хранятся на сайте: ведущая загружает их файлом на пульте («Вопросы» → «Загрузить файл»).
+   Экран и телефоны получают только то, что уже показано, ответы — только после «Показать ответ всем». */
+const DEFAULT_PLAYERS = ["Аня","Вика","Даша","Женя","Ира","Катя","Лена","Маша","Наташа","Оля","Полина","Света","Таня","Юля"];
+const CAT_SVG = '<svg viewBox="0 0 200 160" fill="none" stroke="#333" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M50 120 C40 80 60 55 100 55 C140 55 160 80 150 120 Z" fill="#fff"/><path d="M62 70 L55 30 L85 56"/><path d="M138 70 L148 28 L115 56"/><circle cx="82" cy="85" r="5" fill="#333"/><circle cx="120" cy="83" r="7" fill="#333"/><path d="M98 96 l6 6 l6 -6"/><path d="M60 98 L25 92 M60 104 L22 108 M140 98 L178 88 M140 104 L180 110"/><path d="M150 112 C185 110 190 140 165 145"/></svg>';
+
+const DEMO = {
+ players: DEFAULT_PLAYERS,
+ rounds: [
+ { id:"r1", tab:"Раунд 1", title:"Разогрев", prices:[100,200,300,400,500], themes:[
+  { em:"🧸", name:"Детсадовская группа", sub:"детство", qs:[
+    {q:"В детстве она мечтала стать дрессировщицей тигров, а стала одной из нас. Кто это?", a:"Катя 🐯 Тигров пока не дрессирует, только подрядчиков"},
+    {special:"cat", catTheme:"Звёзды на стене", q:"Кто висел на плакате над кроватью у Вики в 14 лет? Подсказка: бледный, загадочный, блестел на солнце.", a:"Роберт Паттинсон 🧛"},
+    {q:"Эта снежинка 1996 года прямо сейчас сидит с нами в Zoom. Кто это?", a:"Лена ❄️", media:{type:"photo", emoji:"👧🎀❄️", cap:"детское фото из анкеты"}},
+    {q:"Какой бизнес открыла Маша в 8 лет?", a:"Продавала соседям «лечебные» камушки по 5 рублей. Выручка — 15 рублей 💰"},
+    {q:"Кто до 12 лет верила, что если проглотить арбузную косточку, в животе вырастет арбуз?", a:"Оля 🍉"}
+  ]},
+  { em:"📊", name:"Мы в цифрах", sub:"статистика анкеты", qs:[
+    {q:"Сколько из нас — совы?", a:"9 из 14 🦉"},
+    {q:"Кошки или собаки: кто победил в отделе и с каким счётом?", a:"Кошки, 8 : 6 🐈"},
+    {special:"auction", q:"Сколько в среднем вкладок открыто у нас в браузере?", a:"27 😱 Рекорд — 112 у Даши"},
+    {q:"Сколько из нас переставляют будильник больше трёх раз?", a:"6 человек ⏰"},
+    {q:"Сколько чашек кофе в день выпивает весь отдел?", a:"38 ☕ Примерно 9 литров"}
+  ]},
+  { em:"🕵️", name:"Секретные материалы", sub:"тайные таланты", qs:[
+    {q:"Кто из нас умеет шевелить ушами?", a:"Ира 👂"},
+    {q:"Как Женя назвала свой фикус?", a:"Геннадий 🌿"},
+    {q:"Кто знает наизусть все столицы Африки, но не помнит номер своего паспорта?", a:"Полина 🌍"},
+    {q:"Чего нелогично боится Таня?", a:"Бабочек 🦋 Особенно крупных"},
+    {q:"Чья это подработка: «ростовая кукла хот-дога у метро»?", a:"Наташа 🌭"}
+  ]},
+  { em:"🍝", name:"Кулинарный беспредел", sub:"еда", qs:[
+    {q:"Кто ест огурцы с мёдом и считает это нормой?", a:"Юля 🥒🍯"},
+    {q:"Какую еду Света терпеть не может, хотя все её обожают?", a:"Пиццу 🍕 Да, так бывает"},
+    {q:"Чьё фирменное блюдо: «Наполеон, который ни разу не получился одинаково»?", a:"Аня 🎂"},
+    {q:"Что Маша ест в 2 часа ночи у открытого холодильника?", a:"Холодные пельмени прямо из пачки 🥟"},
+    {q:"Чей провал: «сварила яйца в микроволновке. Микроволновки больше нет»?", a:"Даша 💥"}
+  ]}
+ ]},
+ { id:"r2", tab:"Раунд 2", title:"Жара", prices:[200,400,600,800,1000], themes:[
+  { em:"🧊", name:"Чей холодильник?", sub:"фото из анкеты", qs:[
+    {q:"Огурцы, три вида сыра и шампанское «на особый случай» с 2023 года. Чей холодильник?", a:"Ира 🍾", media:{type:"photo", emoji:"🥒🧀🍾", cap:"фото холодильника"}},
+    {q:"Четыре банки энергетика и шоколадка «на чёрный день». Чей рабочий стол?", a:"Катя ⚡", media:{type:"photo", emoji:"🥫🥫🍫", cap:"фото рабочего места"}},
+    {special:"trap", q:"Плюшевый заяц, три зарядки, чек из 2024 года и леденец. Чья сумка?", a:"Лена 🧸", media:{type:"photo", emoji:"🧸🔌🍬", cap:"содержимое сумки"}},
+    {q:"Двор, гаражи и кот, который сидит там каждый день. Чьё это окно?", a:"Оля 🐈", media:{type:"photo", emoji:"🌳🏢🐈", cap:"вид из окна"}},
+    {q:"Последнее фото в галерее — 47 скриншотов с лягушкой. Чья галерея?", a:"Женя 🐸", media:{type:"photo", emoji:"🐸🐸🐸", cap:"последнее фото"}}
+  ]},
+  { em:"🎤", name:"Голос из прошлого", sub:"голосовые", qs:[
+    {q:"Чей это смех?", a:"Таня 😂", media:{type:"audio"}},
+    {q:"Кто напел эту песню из детства?", a:"Вика 🎶", media:{type:"audio"}},
+    {special:"miracle"},
+    {q:"«С наступающим!» голосом диктора новостей. Кто это?", a:"Полина 📺", media:{type:"audio"}},
+    {special:"cat", catTheme:"Звуки природы", q:"Кто изобразил это животное и что это за животное?", a:"Юля, и это был тюлень 🦭", media:{type:"audio"}}
+  ]},
+  { em:"🎨", name:"Шедевры Эрмитажа", sub:"рисунки за 10 секунд", qs:[
+    {q:"Кто нарисовал этого кота?", a:"Наташа 🐱", media:{type:"sketch", cap:"кот за 10 секунд"}},
+    {q:"Дед Мороз, нарисованный левой рукой. Кто автор?", a:"Аня 🎅", media:{type:"sketch", cap:"Дед Мороз левой рукой"}},
+    {q:"Автопортрет с закрытыми глазами. Кто себя узнаёт?", a:"Маша 🖼️", media:{type:"sketch", cap:"автопортрет вслепую"}},
+    {q:"Наш отдел в виде схемы метро. Кто художник?", a:"Даша 🚇", media:{type:"sketch", cap:"отдел как схема метро"}},
+    {q:"«Я на созвоне с выключенной камерой». Чей это шедевр?", a:"Света 🛋️", media:{type:"sketch", cap:"я на созвоне"}}
+  ]}
+ ]},
+ { id:"ny", tab:"🎄 Новогодний", title:"Бонус", prices:[300,600,900,1200,1500], themes:[
+  { em:"🎄", name:"Новогодний переполох", sub:"бонусный раунд", qs:[
+    {q:"Кому подарили на Новый год набор ёршиков «с намёком»?", a:"Оле 🎁"},
+    {q:"Зайчик из детского сада, 1994 год. Кто прячется в этом костюме?", a:"Ира 🐰", media:{type:"photo", emoji:"🐰❄️", cap:"утренник, 1994"}},
+    {special:"miracle"},
+    {q:"Чья традиция: «каждое 31 декабря смотрю один и тот же фильм и спорю с героями вслух»?", a:"Таня 🎬"},
+    {q:"Кто загадала под куранты «выучить испанский», а выучила только «¡Hola!»?", a:"Женя 🇪🇸"}
+  ]},
+  { em:"😜", name:"Эмодзи-биография", sub:"угадай по трём эмодзи", qs:[
+    {q:"Кто описал себя так?", a:"Полина 🐌☕📚", media:{type:"emoji", text:"🐌☕📚"}},
+    {q:"Чьи это выходные?", a:"Катя 🛌📺🍕", media:{type:"emoji", text:"🛌📺🍕"}},
+    {special:"auction", q:"Чей это 2026 год?", a:"Вика ✈️💍🐶", media:{type:"emoji", text:"✈️💍🐶"}},
+    {q:"Кто объяснил так свою работу бабушке?", a:"Лена 📊😵‍💫☎️", media:{type:"emoji", text:"📊😵‍💫☎️"}},
+    {q:"Кто отправил этот эмодзи последним?", a:"Юля 🫠", media:{type:"emoji", text:"🫠"}}
+  ]}
+ ]}
+ ],
+ final: {
+  theme:"Под бой курантов 🥂",
+  q:"Наша мандариновая чемпионка съедает за праздники рекордное число мандаринов. Кто она и сколько штук? Засчитываем, если имя верное, а число отличается не больше чем на 5.",
+  a:"Вика — 60 мандаринов 🍊"
+ }
+};
+
+const SPECIALS = {
+  cat:{icon:"🐱", name:"Кот в мешке", text:p=>`${p} дарит этот вопрос любой участнице. Отвечает только та, кому подарили. Верно — баллы её, неверно — без штрафа.`},
+  auction:{icon:"🔨", name:"Аукцион", text:()=>`Делаем ставки с телефонов. Минимальная — цена вопроса, максимальная — весь свой счёт. Отвечает та, у кого ставка выше: верно — плюс ставка, неверно — минус ставка.`},
+  trap:{icon:"💣", name:"Ловушка", text:p=>`Отвечает только ${p}. Верно — двойные баллы. Неверно — минус цена вопроса.`},
+  miracle:{icon:"🎅", name:"Новогоднее чудо", text:p=>`${p} получает баллы просто так. Без вопроса. С Новым годом!`}
+};
+
+const BANK = [
+ {em:"🧸", name:"Детсадовская группа", kind:"Детство · «кто это?» и детские фото", qs:["Кем ты мечтала стать в детстве? А кем тебя видели родители?","Пришли детское фото (лучше то, где тебя трудно узнать)","За что тебе больше всего влетело в детстве?","Какую «бизнес-идею» ты пыталась воплотить в детстве?","Во что ты верила дольше всех?","По кому ты сходила с ума в 14 лет?","Твой ник в аське или самый первый e-mail","Самое страшное блюдо из детсадовской столовой"]},
+ {em:"📊", name:"Мы в цифрах", kind:"Быстрый выбор · «сколько из нас…»", qs:["Сова или жаворонок?","Кошки или собаки?","Море или горы?","Будильник: встаю сразу или «ещё 5 минут» до победного?","Сколько вкладок сейчас открыто в браузере?","Сколько часов экранного времени в день?","Сколько чашек кофе или чая в день?","Голосовые сообщения: обожаю, только слушаю или никогда в жизни?"]},
+ {em:"🧊", name:"Чей холодильник?", kind:"Фото · угадай по фотографии", qs:["Сфоткай холодильник изнутри прямо сейчас, без уборки","Фото рабочего места","Вытряхни сумку на стол и сфоткай","Вид из твоего окна","Последнее фото в галерее, которое не стыдно показать","Твоя любимая кружка","Твои домашние тапочки"]},
+ {em:"🕵️", name:"Секретные материалы", kind:"Тайные таланты и странности", qs:["Странный талант, который никак не пригождается","Странная привычка, о которой знают только близкие","Чего ты нелогично боишься?","Бесполезная вещь, которую ты знаешь наизусть","Как ты называешь свои растения, машину или технику?","Твой guilty pleasure: стыдный сериал, песня, передача","Самая странная подработка в твоей жизни","На какую знаменитость тебе говорили, что ты похожа?"]},
+ {em:"🍝", name:"Кулинарный беспредел", kind:"Еда", qs:["Самое странное сочетание продуктов, которое ты любишь","Еда, которую все любят, а ты терпеть не можешь","Твоё фирменное блюдо","Твой самый эпичный кулинарный провал","Что ты ешь в 2 часа ночи у открытого холодильника?","Пельмени: лепить или покупать?","Самое экзотическое, что ты пробовала"]},
+ {em:"🎤", name:"Голос из прошлого", kind:"Голосовые · угадай по голосу", qs:["Запиши, как ты смеёшься (можно начать с фейкового смеха)","Напой строчку песни из детства","Скажи «С наступающим!» голосом диктора новостей","Изобрази звук своего будильника","Скажи фразу, которую чаще всего говоришь на работе","Произнеси скороговорку на скорость","Изобрази любое животное"]},
+ {em:"🎨", name:"Шедевры Эрмитажа", kind:"Рисунки · угадай автора", qs:["Нарисуй кота за 10 секунд","Нарисуй Деда Мороза левой рукой","Нарисуй автопортрет с закрытыми глазами","Нарисуй наш отдел в виде схемы метро","Нарисуй, как ты выглядишь на созвоне с выключенной камерой","Нарисуй ёлку, не отрывая ручку от бумаги"]},
+ {em:"💀", name:"Позор района", kind:"Смешные фейлы", qs:["Самый неловкий момент на работе (можно без подробностей)","Сообщение, которое ты отправила не тому человеку","Самая абсурдная покупка в интернете","Самое нелепое, что ты сделала на автопилоте","Твоя коронная отмазка при опоздании","Самая неудачная стрижка или окрашивание","Безумный поступок, о котором ты не жалеешь"]},
+ {em:"🖥️", name:"Камера выключена", kind:"Мы на работе", qs:["Чем ты на самом деле занимаешься на скучных созвонах?","Твоя самая частая фраза на работе","Что тебя бесит в рабочих чатах?","Твоя суперспособность на работе","Самый странный рабочий запрос, который тебе прилетал","Если бы у отдела был девиз, какой?","Как ты на самом деле сидишь, когда работаешь из дома?"]},
+ {em:"🔮", name:"Параллельная вселенная", kind:"«А если бы…»", qs:["С кем бы ты поменялась жизнью на один день?","На какую тему ты прочитаешь лекцию без подготовки?","Фильм о тебе: какой жанр и кто тебя играет?","Твой бизнес мечты не по профессии","Твоё животное-тотем","В какой исторической эпохе ты бы точно не выжила?","Какую суперсилу ты бы выбрала?"]},
+ {em:"😜", name:"Эмодзи-биография", kind:"Угадай по эмодзи", qs:["Опиши себя тремя эмодзи","Твои идеальные выходные в трёх эмодзи","Любимый фильм в эмодзи","Объясни свою работу бабушке эмодзи","Твой 2026 год в трёх эмодзи","Последний эмодзи, который ты отправила"]},
+ {em:"🎄", name:"Новогодний переполох", kind:"Бонусный раунд · обязательная тема", qs:["Самый странный подарок, который тебе дарили","Лучший подарок в твоей жизни","Твой самый необычный Новый год: где и с кем?","Какой у тебя был костюм на утреннике? (пришли фото!)","Твоя новогодняя традиция, которая другим покажется странной","Что ты загадала под куранты в прошлом году? Сбылось?","Самое нелепое обещание себе на Новый год","Новогодний фильм: любимый и тот, что бесит","Сколько мандаринов ты съедаешь за праздники?","Какое рабочее желание ты бы загадала Деду Морозу?"]}
+];
+
+/* ===================== ОБЩЕЕ ===================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>(n<0?"−":"")+Math.abs(n).toLocaleString("ru-RU");
+const cellKey=(r,t,i)=>r+":"+t+":"+i;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const safeSrc=s=>typeof s==="string"&&(/^data:(image|audio)\//.test(s)||/^https:\/\//.test(s)||/^[\w\-./]+$/.test(s))?s:"";
+function sget(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } }
+function sset(k,v){ try{ sessionStorage.setItem(k,v); }catch(e){} }
+function lget(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lset(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+/* Связь пульт ↔ экран (два окна одного браузера) */
+const CH_NAME="svoi-lyudi-sync";
+let ch=null; try{ ch=new BroadcastChannel(CH_NAME); }catch(e){}
+const seen=new Set();
+let onMsg=()=>{};
+function send(msg){
+  msg.id=Math.random().toString(36).slice(2);
+  try{ ch&&ch.postMessage(msg); }catch(e){}
+  try{ localStorage.setItem(CH_NAME, JSON.stringify(msg)); }catch(e){}
+}
+function receive(msg){ if(!msg||!msg.id||seen.has(msg.id)) return; seen.add(msg.id); if(seen.size>500) seen.clear(); onMsg(msg); }
+if(ch) ch.onmessage=e=>receive(e.data);
+addEventListener("storage",e=>{ if(e.key===CH_NAME&&e.newValue){ try{ receive(JSON.parse(e.newValue)); }catch(err){} } });
+
+/* Звук */
+let AC=null, soundOn=true;
+function ac(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==="suspended") AC.resume(); return AC; }
+function tone(freq,start,dur,type="sine",vol=.18){
+  const a=ac(); if(!a||!soundOn) return;
+  const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=freq;
+  const t=a.currentTime+start; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+.05);
+}
+const SFX={
+  open(){ [523,659,784].forEach((f,i)=>tone(f,i*.07,.25,"triangle",.14)); },
+  tick(){ tone(1400,0,.05,"square",.05); },
+  ping(){ tone(1800,0,.08,"sine",.06); },
+  correct(){ [523,659,784,1047].forEach((f,i)=>tone(f,i*.09,.35,"triangle",.2)); tone(1568,.36,.5,"sine",.12); },
+  wrong(){ tone(220,0,.25,"sawtooth",.12); tone(165,.22,.45,"sawtooth",.12); },
+  reveal(){ [392,523].forEach((f,i)=>tone(f,i*.1,.3,"sine",.16)); },
+  timeup(){ tone(110,0,1.2,"sine",.3); tone(165,0,1.2,"sine",.15); },
+  special(){ for(let i=0;i<10;i++) tone(1200+Math.random()*1600,i*.06,.18,"sine",.08); [659,659,659,659,659,659,659,784,523,587,659].forEach((f,i)=>tone(f,.7+i*.12,.2,"triangle",.12)); },
+  fanfare(){ [392,392,392,523,659,784,659,784,1047].forEach((f,i)=>tone(f,i*.13,.3,"square",.08)); }
+};
+
+/* Снег и конфетти */
+(function snow(){
+  const c=$("#snow"), x=c.getContext("2d"); let W,H,flakes=[];
+  function size(){ W=c.width=innerWidth; H=c.height=innerHeight; flakes=Array.from({length:Math.min(120,Math.round(W/12))},()=>({x:Math.random()*W,y:Math.random()*H,r:.6+Math.random()*2.2,s:.3+Math.random()*.8,d:Math.random()*6})); }
+  size(); addEventListener("resize",size);
+  function draw(){ x.clearRect(0,0,W,H); x.fillStyle="rgba(243,241,255,.55)";
+    flakes.forEach(f=>{ x.beginPath(); x.arc(f.x,f.y,f.r,0,7); x.fill(); if(!reduce){ f.y+=f.s; f.d+=.01; f.x+=Math.sin(f.d)*.3; if(f.y>H){f.y=-4;f.x=Math.random()*W;} } });
+    if(!reduce) requestAnimationFrame(draw); }
+  draw();
+})();
+const CF=$("#confetti"), cx=CF.getContext("2d"); let parts=[], cfRun=false;
+function confetti(n){
+  if(reduce||!n) return;
+  CF.width=innerWidth; CF.height=innerHeight;
+  const cols=["#f2c14e","#ff8a3d","#f3f1ff","#3ddc97","#ff5d73"];
+  for(let k=0;k<n;k++) parts.push({x:innerWidth/2+(Math.random()-.5)*200,y:innerHeight*.45,vx:(Math.random()-.5)*16,vy:-Math.random()*16-4,r:Math.random()*360,vr:(Math.random()-.5)*20,w:6+Math.random()*6,h:8+Math.random()*8,c:cols[k%cols.length],life:0});
+  if(!cfRun){ cfRun=true; requestAnimationFrame(stepCF); }
+}
+function stepCF(){
+  cx.clearRect(0,0,CF.width,CF.height);
+  parts.forEach(p=>{ p.vy+=.45; p.vx*=.99; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; p.life++;
+    cx.save(); cx.translate(p.x,p.y); cx.rotate(p.r*Math.PI/180); cx.fillStyle=p.c; cx.fillRect(-p.w/2,-p.h/2,p.w,p.h); cx.restore(); });
+  parts=parts.filter(p=>p.y<CF.height+40&&p.life<400);
+  if(parts.length) requestAnimationFrame(stepCF); else { cfRun=false; cx.clearRect(0,0,CF.width,CF.height); }
+}
+
+/* Общие куски разметки */
+function mediaHTML(m){
+  if(!m) return "";
+  const src=safeSrc(m.src);
+  if(m.type==="photo"||m.type==="sketch"){
+    if(src) return `<div class="media"><img src="${esc(src)}" alt="${esc(m.cap||"фото")}"></div>`;
+    if(m.type==="sketch") return `<div class="media"><div class="sketch">${CAT_SVG}✏️ здесь будет рисунок: ${esc(m.cap)}</div></div>`;
+    return `<div class="media"><figure class="polaroid"><div class="pic">${esc(m.emoji||"📷")}</div><figcaption>📷 здесь будет ${esc(m.cap)}</figcaption></figure></div>`;
+  }
+  if(m.type==="audio"){
+    if(src) return `<div class="media"><audio controls src="${esc(src)}"></audio></div>`;
+    const bars=Array.from({length:28},(_,i)=>`<i style="height:${8+((i*37)%29)}px"></i>`).join("");
+    return `<div class="media"><div class="voice"><button class="play" aria-label="Включить голосовое">▶</button><div class="wave">${bars}</div><small>здесь будет голосовое</small></div></div>`;
+  }
+  if(m.type==="emoji") return `<div class="emojis">${esc(m.text)}</div>`;
+  return "";
+}
+function bindVoice(root){ root.querySelectorAll(".play").forEach(play=>play.onclick=()=>{ const v=play.closest(".voice"); v.classList.toggle("playing"); play.textContent=v.classList.contains("playing")?"❚❚":"▶"; }); }
+function timerHTML(left,total,withPause){
+  const off=97.4*(1-Math.max(0,left)/total);
+  return `<div class="timer${left<=5?" low":""}" data-timer><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" stroke="var(--line)" stroke-width="3" fill="none"/><circle data-ring cx="18" cy="18" r="15.5" stroke="var(--gold)" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="${off}"/></svg><span class="num" data-num>${Math.max(0,left)}</span>${withPause?`<button class="small-btn" id="tpause">${withPause}</button>`:""}</div>`;
+}
+function paintTimer(left,total){
+  document.querySelectorAll("[data-timer]").forEach(w=>{
+    w.querySelector("[data-num]").textContent=Math.max(0,left);
+    w.querySelector("[data-ring]").setAttribute("stroke-dashoffset",97.4*(1-Math.max(0,left)/total));
+    w.classList.toggle("low",left<=5);
+  });
+  document.querySelectorAll("[data-phtimer]").forEach(e=>{ e.textContent="⏱ "+Math.max(0,left)+" с"; e.classList.toggle("low",left<=5); });
+}
+function scoresHTML(players, chooserIdx, editable, online){
+  const order=players.map((p,i)=>({...p,i})).sort((a,b)=>b.score-a.score);
+  return order.map((p,rank)=>`<li class="prow${chooserIdx===p.i?" is-chooser":""}" data-i="${p.i}"><span class="rk">${rank+1}</span>${editable?`<button class="nm" title="Передать ход">`:`<span class="nm">`}${chooserIdx===p.i?"⭐ ":""}${esc(p.name)}${online&&online.has(p.i)?'<span class="ph" title="на связи с телефона">📱</span>':""}${editable?"</button>":"</span>"}<span class="sc${p.score<0?" neg":""}">${fmt(p.score)}</span>${editable?`<span class="adj"><button aria-label="минус 100">−</button><button aria-label="плюс 100">+</button></span>`:""}</li>`).join("");
+}
+function boardHTML(b, clickable){
+  let h=`<div class="board">`;
+  b.themes.forEach((t,ti)=>{
+    h+=`<div class="theme"><span class="em">${esc(t.em)}</span><span class="tn">${esc(t.name)}<small>${esc(t.sub||"")}</small></span></div>`;
+    b.prices.forEach((p,i)=>{
+      const used=b.used[ti][i], sp=t.sp&&t.sp[i];
+      const mark=sp&&!used&&SPECIALS[sp]?`<span class="sp" title="${SPECIALS[sp].name}">${SPECIALS[sp].icon}</span>`:"";
+      h+= clickable? `<button class="cell" data-t="${ti}" data-i="${i}" ${used?"disabled":""} aria-label="${esc(t.name)}, ${p}">${p}${mark}</button>`
+                   : `<div class="cell${used?" used":""}">${used?"":p}</div>`;
+    });
+  });
+  return h+`</div>`;
+}
+function podiumHTML(top){
+  const slot=(p,cls,place)=>p?`<div class="pod ${cls}"><span class="nm">${esc(p.name)}</span><span class="pts">${fmt(p.score)}</span><div class="block">${place}</div></div>`:"";
+  return `<div class="podium">${slot(top[1],"p2",2)}${slot(top[0],"p1",1)}${slot(top[2],"p3",3)}</div>
+    <div class="noms">
+      <div><b>👑 Королева детсада</b><span>самое неузнаваемое детское фото</span></div>
+      <div><b>🕵️ Главная загадка отдела</b><span>её угадывали дольше всех</span></div>
+      <div><b>💀 Мисс Позор района</b><span>за самый смешной фейл</span></div>
+      <div><b>🎨 Народная художница</b><span>самый узнаваемый кот</span></div>
+      <div><b>🍊 Мандариновая чемпионка</b><span>за рекорд по мандаринам</span></div>
+      <div><b>🔮 Ясновидящая</b><span>угадала больше всех «кто это?»</span></div>
+    </div>`;
+}
+function qrInto(el, text){
+  if(!el) return;
+  el.innerHTML="";
+  if(typeof QRCode==="undefined"){ el.textContent="QR не загрузился"; return; }
+  try{ new QRCode(el,{text,width:512,height:512,colorDark:"#0e1631",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M}); }catch(e){ el.textContent="QR не загрузился"; }
+}
+function hideOverlay(){ const o=$("#overlay"); o.hidden=true; o.innerHTML=""; }
+function infoModal(html, after){
+  const o=$("#overlay"); o.hidden=false;
+  o.innerHTML=`<div class="modal info" role="dialog" aria-modal="true"><button class="close" aria-label="Закрыть">✕</button>${html}</div>`;
+  o.querySelector(".close").onclick=hideOverlay;
+  if(after) after(o);
+}
+function phoneLink(peerId){ return location.origin+location.pathname+"#play-"+peerId; }
+
+/* ===================== ВЫБОР РОЛИ ===================== */
+function boot(){
+  const h=location.hash.replace("#","");
+  if(h.startsWith("play-")) return Phone.start(h.slice(5));
+  const role=(h==="host"||h==="screen")?h:sget("svoi-role");
+  if(role==="host") return Host.start();
+  if(role==="screen") return Screen.start();
+  renderLanding();
+}
+function pickRole(role){ sset("svoi-role",role); try{ history.replaceState(null,"","#"+role); }catch(e){} boot(); }
+function renderLanding(){
+  $("#app").innerHTML=`<div class="wrap"><div class="landing">
+    <div class="hero"><h1>Свои<span> люди</span></h1><p>Новогодняя игра отдела. Ведущая открывает эту страницу в двух окнах, а участницы заходят с телефонов по QR-коду с экрана.</p></div>
+    <div class="roles">
+      <button class="role" data-role="host"><span class="ic">🎛️</span><b>Пульт ведущей</b><span>На вашем мониторе. Видно ответы до показа, ответы с телефонов по порядку, ставки и особые клетки.</span></button>
+      <button class="role" data-role="screen"><span class="ic">📺</span><b>Экран для показа</b><span>Это окно демонстрируете в Zoom: табло, вопросы, таймер, QR-код для входа, звуки и конфетти.</span></button>
+    </div>
+    <div class="howto"><h2>Как подготовиться к игре</h2><ol>
+      <li>Откройте страницу и выберите «Пульт ведущей». Загрузите файл с вопросами (кнопка «Вопросы»).</li>
+      <li>Откройте эту же страницу во втором окне того же браузера и выберите «Экран для показа». Перетащите его на второй монитор.</li>
+      <li>В Zoom: «Демонстрация экрана» → окно с экраном → включите «Звук компьютера».</li>
+      <li>На пульте нажмите «QR на экран». Участницы сканируют код и выбирают своё имя.</li>
+    </ol><p class="demo-note" style="margin:10px 0 0">Пульт не закрывайте до конца игры: телефоны подключены именно к нему.</p></div>
+  </div></div>`;
+  document.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>pickRole(b.dataset.role));
+}
+
+/* ===================== ПУЛЬТ ВЕДУЩЕЙ ===================== */
+const Host=(()=>{
+  const KEY="svoi-lyudi-v3", QKEY="svoi-lyudi-questions";
+  let S, GAME, Q=null, timerId=null, tLeft=0, tTotal=30, tPaused=false, screenSeen=0;
+  let peer=null, peerState="off";
+  const conns=new Map(); // peerId -> {conn, player}
+  const fresh=()=>({players:GAME.players.map(n=>({name:n,score:0})), used:{}, chooser:null, round:GAME.rounds[0].id, sound:true, final:{step:0,bets:{},correct:{},answers:{}}, done:false, podium:false, showQR:false});
+  function loadGame(){ try{ const g=JSON.parse(lget(QKEY)); if(validGame(g)) return g; }catch(e){} return DEMO; }
+  function validGame(g){ return g&&Array.isArray(g.rounds)&&g.rounds.length&&g.rounds.every(r=>r.id&&Array.isArray(r.prices)&&Array.isArray(r.themes)&&r.themes.every(t=>Array.isArray(t.qs)&&t.qs.length===r.prices.length))&&g.final&&g.final.q; }
+  function load(){ try{ const s=JSON.parse(lget(KEY)); if(s&&s.players){ s.final=Object.assign({step:0,bets:{},correct:{},answers:{}},s.final||{}); return s; } }catch(e){} return null; }
+  function save(){ lset(KEY,JSON.stringify(S)); }
+  const roundById=id=>GAME.rounds.find(r=>r.id===id);
+  const screenAlive=()=>Date.now()-screenSeen<5000;
+  const pname=i=>i==null?"Выбирающая":(S.players[i]?.name||"—");
+  const online=()=>{ const s=new Set(); conns.forEach(c=>{ if(c.player!=null&&c.conn.open) s.add(c.player); }); return s; };
+
+  /* публичное состояние: его видят экран и телефоны. Ответ — только после показа. */
+  function view(){
+    const r=S.round==="final"?null:roundById(S.round);
+    const opener=S.chooser!=null?S.chooser:(Q&&Q.pick);
+    let q=null;
+    if(Q){
+      const sq=Q.q;
+      q={qid:Q.qid, stage:Q.stage, em:Q.theme.em, theme:Q.theme.name, catTheme:sq.catTheme||null, special:sq.special||null,
+         text:Q.stage==="special"?"":(sq.q||""), media:Q.stage==="special"?null:(sq.media||null),
+         answer:Q.stage==="answer"?sq.a:null, value:Q.value, price:Q.price, penalty:Q.penalty,
+         answerer:Q.answerer, opener:opener!=null?pname(opener):"Выбирающая", openerIdx:opener??null, pick:Q.pick!=null?pname(Q.pick):null,
+         answeredCount:Q.answers.length, bidsCount:Object.keys(Q.bids).length};
+    }
+    const F=S.final;
+    return {
+      roundLabel:r? r.tab+" · "+r.title : "Финал",
+      board:r? {prices:r.prices, themes:r.themes.map((t,ti)=>({em:t.em,name:t.name,sub:t.sub})), used:r.themes.map((t,ti)=>r.prices.map((p,i)=>!!S.used[cellKey(r.id,ti,i)]))} : null,
+      players:S.players.map(p=>({name:p.name,score:p.score})), chooser:S.chooser, online:[...online()],
+      q, timer:{left:tLeft,total:tTotal},
+      final:S.round==="final"? {step:F.step, theme:GAME.final.theme, q:F.step>=1?GAME.final.q:null, a:F.step>=2?GAME.final.a:null, betsIn:Object.keys(F.bets).length, answersIn:Object.keys(F.answers).length} : null,
+      podium:S.podium? S.players.map(p=>({name:p.name,score:p.score})).sort((a,b)=>b.score-a.score).slice(0,3) : null,
+      sound:S.sound, peerId:peerState==="on"?peer.id:null, showQR:S.showQR
+    };
+  }
+  function push(){ const vm=view(); send({type:"state", vm}); phonesSend({type:"state", vm}); }
+  function phonesSend(msg){ conns.forEach(c=>{ if(c.conn.open){ try{ c.conn.send(msg); }catch(e){} } }); }
+  function fx(name,conf){
+    send({type:"fx",name,conf:conf||0});
+    if(!screenAlive()){ soundOn=S.sound; SFX[name]&&SFX[name](); confetti(conf||0); }
+  }
+  function update(){ save(); render(); push(); }
+
+  /* --- WebRTC: пульт = точка, к которой подключаются телефоны --- */
+  function peerId(){ let id=lget("svoi-peer"); if(!id){ id="svoilyudi-"+Math.random().toString(36).slice(2,10); lset("svoi-peer",id); } return id; }
+  function initPeer(){
+    if(typeof Peer==="undefined"){ peerState="fail"; paintConn(); return; }
+    try{ peer&&peer.destroy(); }catch(e){}
+    peerState="wait"; paintConn();
+    peer=new Peer(peerId(),{debug:0});
+    peer.on("open",()=>{ peerState="on"; paintConn(); push(); });
+    peer.on("connection",conn=>{
+      conn.on("open",()=>{ conns.set(conn.peer,{conn,player:null}); try{ conn.send({type:"state",vm:view()}); }catch(e){} paintConn(); });
+      conn.on("data",d=>onPhone(conn,d));
+      conn.on("close",()=>{ conns.delete(conn.peer); paintConn(); renderScores(); push(); });
+      conn.on("error",()=>{});
+    });
+    peer.on("disconnected",()=>{ peerState="wait"; paintConn(); try{ peer.reconnect(); }catch(e){} });
+    peer.on("error",e=>{
+      if(e.type==="unavailable-id"){ peerState="wait"; paintConn(); setTimeout(initPeer,4000); return; }
+      if(e.type==="network"||e.type==="server-error"||e.type==="socket-error"||e.type==="socket-closed"){ peerState="fail"; paintConn(); setTimeout(initPeer,5000); }
+    });
+  }
+  function onPhone(conn,d){
+    if(!d||typeof d!=="object") return;
+    const c=conns.get(conn.peer); if(!c) return;
+    if(d.type==="join"){
+      const i=S.players.findIndex(p=>p.name===d.name); if(i<0) return;
+      conns.forEach((o,k)=>{ if(k!==conn.peer&&o.player===i){ o.player=null; try{ o.conn.send({type:"kicked"}); }catch(e){} } });
+      c.player=i; conn.send({type:"joined",idx:i}); renderScores(); push(); return;
+    }
+    const i=c.player; if(i==null) return;
+    const text=String(d.text??"").slice(0,200).trim();
+    if(d.type==="answer"&&Q&&d.qid===Q.qid&&Q.stage==="question"&&text){
+      if(Q.answerer!=null&&Q.answerer!==i) return;
+      if(Q.answers.some(a=>a.i===i)) return;
+      Q.answers.push({i,text,ms:Date.now()-Q.openedAt,st:null});
+      conn.send({type:"got",qid:Q.qid}); fx("ping"); refreshQ(); return;
+    }
+    if(d.type==="bid"&&Q&&d.qid===Q.qid&&Q.stage==="special"&&Q.q.special==="auction"){
+      const max=Math.max(Q.price,S.players[i].score);
+      Q.bids[i]=Math.min(max,Math.max(Q.price,Math.round(+d.amount||0)));
+      conn.send({type:"got",qid:Q.qid}); refreshQ(); return;
+    }
+    if(d.type==="fbet"&&S.round==="final"&&S.final.step===0){
+      const sc=S.players[i].score; if(sc<=0) return;
+      S.final.bets[i]=Math.min(sc,Math.max(0,Math.round(+d.amount||0))); save(); conn.send({type:"got",qid:"fbet"}); renderFinal(); push(); return;
+    }
+    if(d.type==="fans"&&S.round==="final"&&S.final.step===1&&text){
+      S.final.answers[i]=text; save(); conn.send({type:"got",qid:"fans"}); renderFinal(); push(); return;
+    }
+  }
+
+  function start(){
+    GAME=loadGame(); S=load()||fresh();
+    onMsg=m=>{ if(m.type==="hello"||m.type==="ping"){ const was=screenAlive(); screenSeen=Date.now(); if(m.type==="hello"||!was){ push(); paintConn(); } } };
+    setInterval(paintConn,2000);
+    $("#app").innerHTML=`<div class="wrap">
+      <header class="top">
+        <div class="logo"><h1>Свои<span>&nbsp;люди</span></h1><small>пульт ведущей</small></div>
+        <div class="tools">
+          <span class="conn" id="conn">Экран не подключён</span>
+          <span class="conn" id="pconn">Телефоны: —</span>
+          <button class="tbtn" id="btnQR">QR на экран</button>
+          <button class="tbtn" id="btnQs">Вопросы</button>
+          <button class="tbtn" id="btnPlayers">Игроки</button>
+          <button class="tbtn" id="btnRules">Правила</button>
+          <button class="tbtn" id="btnBank">Банк вопросов</button>
+          <button class="tbtn" id="btnSound"></button>
+          <button class="tbtn" id="btnReset">Начать заново</button>
+          <button class="tbtn" id="btnRole">Сменить роль окна</button>
+        </div>
+      </header>
+      <div class="demo-note" id="qsNote"></div>
+      <nav class="rounds" role="tablist" id="rounds"></nav>
+      <main class="grid"><section id="stage"></section>
+        <aside class="scores" aria-label="Счёт игроков"><h2>Счёт</h2><ul class="plist" id="plist"></ul><p class="hint">📱 — на связи с телефона. Нажмите на имя, чтобы передать ход. −/+ правят счёт на 100.</p></aside>
+      </main></div>`;
+    $("#btnRules").onclick=rules; $("#btnBank").onclick=bank; $("#btnPlayers").onclick=players; $("#btnQs").onclick=questions;
+    $("#btnQR").onclick=()=>{ S.showQR=!S.showQR; update(); };
+    $("#btnSound").onclick=()=>{ S.sound=!S.sound; update(); };
+    $("#btnRole").onclick=()=>{ sset("svoi-role",""); try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){} location.reload(); };
+    let arm=null;
+    $("#btnReset").onclick=()=>{
+      const b=$("#btnReset");
+      if(!arm){ b.textContent="Точно? Нажмите ещё раз"; b.style.borderColor="var(--rose)"; arm=setTimeout(()=>{ arm=null; b.textContent="Начать заново"; b.style.borderColor=""; },3000); return; }
+      clearTimeout(arm); arm=null; b.textContent="Начать заново"; b.style.borderColor="";
+      const names=S.players.map(p=>p.name), snd=S.sound; S=fresh(); S.players=names.map(n=>({name:n,score:0})); S.sound=snd; Q=null; stopTimer(); hideOverlay(); update();
+    };
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#overlay").hidden){ if(Q) closeQ(false); else closeInfo(); } });
+    render(); push(); paintConn(); initPeer();
+  }
+  function paintConn(){
+    const c=$("#conn"); if(!c) return; const on=screenAlive(); c.classList.toggle("on",on); c.textContent=on?"Экран подключён":"Экран не подключён";
+    const p=$("#pconn"); const n=online().size;
+    p.className="conn"+(peerState==="on"?(n?" on":" mid"):"");
+    p.textContent= peerState==="on" ? `Телефоны: ${n} из ${S.players.length}` : peerState==="wait" ? "Телефоны: подключаемся…" : "Телефоны недоступны";
+    p.title= peerState==="fail" ? "Нет связи с сервером соединений. Играйте с ответами в чат Zoom." : "";
+  }
+  function closeInfo(){ if(S.podium){ S.podium=false; update(); } hideOverlay(); }
+  function roundLeft(r){ let n=0; r.themes.forEach((t,ti)=>t.qs.forEach((q,i)=>{ if(!S.used[cellKey(r.id,ti,i)]) n++; })); return n; }
+
+  function render(){
+    $("#qsNote").innerHTML = GAME===DEMO ? `<b>Демо-вопросы.</b> Имена и ответы условные. Свои вопросы загрузите кнопкой «Вопросы» — они останутся только на этом компьютере. Значки 🐱🔨💣🎅 на клетках видите только вы.` : `<b>Вопросы загружены из файла.</b> Значки 🐱🔨💣🎅 на клетках видите только вы.`;
+    const nav=$("#rounds"); nav.innerHTML="";
+    [...GAME.rounds.map(r=>({id:r.id,label:r.tab+" · "+r.title,done:roundLeft(r)===0})),{id:"final",label:"Финал"}].forEach(t=>{
+      const b=document.createElement("button"); b.className="rtab"; b.setAttribute("role","tab"); b.setAttribute("aria-selected",S.round===t.id);
+      b.innerHTML=esc(t.label)+(t.done?'<span class="done">✓</span>':"");
+      b.onclick=()=>{ S.round=t.id; update(); };
+      nav.appendChild(b);
+    });
+    renderScores();
+    if(S.round==="final") renderFinal(); else renderBoard();
+    $("#btnSound").textContent="Звук на экране: "+(S.sound?"вкл":"выкл");
+    $("#btnQR").classList.toggle("on",S.showQR); $("#btnQR").textContent=S.showQR?"Убрать QR с экрана":"QR на экран";
+  }
+  function renderScores(flash,delta){
+    const list=$("#plist"); if(!list) return; list.innerHTML=scoresHTML(S.players,S.chooser,true,online());
+    list.querySelectorAll(".prow").forEach(li=>{
+      const i=+li.dataset.i;
+      li.querySelector(".nm").onclick=()=>{ S.chooser=i; update(); };
+      const [m,p]=li.querySelectorAll(".adj button"); m.onclick=()=>addScore(i,-100); p.onclick=()=>addScore(i,100);
+      if(flash===i){ li.classList.add(delta>=0?"flash-up":"flash-down"); setTimeout(()=>li.classList.remove("flash-up","flash-down"),900); }
+    });
+    paintConn();
+  }
+  function addScore(i,delta){ if(i==null||!S.players[i]) return; S.players[i].score+=delta; save(); renderScores(i,delta); push(); }
+
+  function renderBoard(){
+    const r=roundById(S.round), st=$("#stage");
+    const b={prices:r.prices, themes:r.themes.map(t=>({em:t.em,name:t.name,sub:t.sub,sp:t.qs.map(q=>q.special)})), used:r.themes.map((t,ti)=>r.prices.map((p,i)=>!!S.used[cellKey(r.id,ti,i)]))};
+    st.innerHTML=`<div class="chooser">Выбирает вопрос: <strong>${S.chooser==null?"нажмите на имя в табло справа":esc(pname(S.chooser))}</strong></div>`+boardHTML(b,true);
+    st.querySelectorAll("button.cell").forEach(btn=>btn.onclick=()=>openCell(r,+btn.dataset.t,+btn.dataset.i));
+    if(roundLeft(r)===0){
+      const next=GAME.rounds[GAME.rounds.indexOf(r)+1];
+      const d=document.createElement("div"); d.className="round-done";
+      d.innerHTML=`<p><b>Раунд завершён!</b> Самое время для короткой паузы.</p>`;
+      const bt=document.createElement("button"); bt.className="btn gold"; bt.textContent=next?"Дальше: "+next.tab:"К финалу";
+      bt.onclick=()=>{ S.round=next?next.id:"final"; update(); };
+      d.appendChild(bt); st.appendChild(d);
+    }
+  }
+
+  /* --- вопрос --- */
+  function openCell(r,ti,i){
+    const t=r.themes[ti], q=t.qs[i];
+    Q={qid:Date.now().toString(36), r,ti,i,theme:t,q,price:r.prices[i],value:r.prices[i],penalty:0,answerer:null,pick:null,bet:r.prices[i],
+       stage:q.special?"special":"question", answers:[], bids:{}, openedAt:Date.now()};
+    if(q.special==="trap"){ Q.value=Q.price*2; Q.penalty=Q.price; }
+    S.showQR=false;
+    fx(q.special?"special":"open", q.special?80:0);
+    if(!q.special) startTimer(30);
+    showQ(true);
+  }
+  function closeQ(markUsed){
+    stopTimer();
+    if(markUsed&&Q) S.used[cellKey(Q.r.id,Q.ti,Q.i)]=true;
+    Q=null; hideOverlay(); update();
+  }
+  const chips=sel=>'<div class="chips">'+S.players.map((p,i)=>`<button class="chip" data-i="${i}" aria-pressed="${sel===i}">${esc(p.name)}</button>`).join("")+'</div>';
+  function refreshQ(){ if(Q) showQ(false); }
+
+  function feedHTML(){
+    if(!Q.answers.length) return `<div class="feed"><p class="lbl">Ответы с телефонов</p><p class="empty">Пока никто не ответил. Ответы из чата Zoom засчитывайте кнопками с именами ниже.</p></div>`;
+    const canJudge=Q.stage==="answer";
+    return `<div class="feed"><p class="lbl">Ответы с телефонов · по порядку</p><ol>${Q.answers.map((a,k)=>`<li class="${a.st==="no"?"no":""}"><span class="n">${k+1}</span><span><span class="who">${esc(pname(a.i))}</span> · <span class="txt">${esc(a.text)}</span></span><span class="ms">+${(a.ms/1000).toFixed(1)} с</span><span class="acts">${canJudge&&a.st!=="no"?`<button class="y" data-yes="${k}" aria-label="Засчитать ${esc(pname(a.i))}">✓</button><button class="x" data-no="${k}" aria-label="Неверно">✕</button>`:""}</span></li>`).join("")}</ol></div>`;
+  }
+  function bidsHTML(){
+    const arr=Object.entries(Q.bids).map(([i,v])=>({i:+i,v})).sort((a,b)=>b.v-a.v);
+    if(!arr.length) return `<div class="feed"><p class="lbl">Ставки с телефонов</p><p class="empty">Ждём ставки… Можно выбрать победителя торгов вручную ниже.</p></div>`;
+    return `<div class="feed"><p class="lbl">Ставки с телефонов · по убыванию</p><ol>${arr.map((b,k)=>`<li><span class="n">${k+1}</span><span class="who">${esc(pname(b.i))}</span><span class="ms">${fmt(b.v)}</span><span class="acts"><button class="y" data-bid="${b.i}" data-v="${b.v}" aria-label="Выбрать ${esc(pname(b.i))}">✓</button></span></li>`).join("")}</ol></div>`;
+  }
+
+  function showQ(animate){
+    const o=$("#overlay"); o.hidden=false;
+    const scrollTop=o.querySelector(".modal")?.scrollTop||0;
+    const q=Q.q, sp=q.special?SPECIALS[q.special]:null, needOpener=S.chooser==null;
+    const themeLabel=q.special==="cat"?`${esc(Q.theme.em)} ${esc(Q.theme.name)} → <b style="color:var(--tangerine)">${esc(q.catTheme)}</b>`:`${esc(Q.theme.em)} ${esc(Q.theme.name)}`;
+    let h=`<div class="modal${animate?"":" calm"}" role="dialog" aria-modal="true"><button class="close" aria-label="Закрыть без ответа">✕</button>`;
+    if(Q.stage==="special"){
+      h+=`<div class="special"><div class="big">${sp.icon}</div><h2>${sp.name}</h2><p>${esc(sp.text(pname(S.chooser)))}</p>`;
+      if(q.special==="cat") h+=`<p class="lbl">Кому дарим? Новая тема: «${esc(q.catTheme)}»</p>${chips(Q.pick)}<div class="row" style="justify-content:center"><button class="btn gold" id="go" ${Q.pick==null?"disabled":""}>Открыть вопрос</button></div>`;
+      else if(q.special==="auction") h+=`${bidsHTML()}<p class="lbl">Победитель торгов</p>${chips(Q.pick)}<div class="bet"><label for="betIn">Ставка</label><input id="betIn" type="number" step="100" min="${Q.price}" value="${Q.bet}"><button class="btn gold" id="go" ${Q.pick==null?"disabled":""}>Открыть вопрос</button></div>`;
+      else if(q.special==="trap") h+=`${needOpener?`<p class="lbl">Кто открыла клетку?</p>${chips(Q.pick)}`:""}<div class="row" style="justify-content:center"><button class="btn gold" id="go" ${(needOpener&&Q.pick==null)?"disabled":""}>Открыть вопрос</button></div>`;
+      else if(q.special==="miracle") h+=`${needOpener?`<p class="lbl">Кто открыла клетку?</p>${chips(Q.pick)}`:""}<div class="row" style="justify-content:center"><button class="btn tang" id="gift" ${(needOpener&&Q.pick==null)?"disabled":""}>🎁 Начислить ${fmt(Q.price)}</button></div>`;
+      h+=`</div>`;
+    } else {
+      h+=`<div class="qmeta"><span class="price">${fmt(Q.value)}</span><span>${themeLabel}</span>${sp?`<span>· ${sp.icon} ${sp.name}</span>`:""}${Q.stage==="question"?timerHTML(tLeft,tTotal,tPaused?"Дальше":"Пауза"):""}</div>`;
+      if(Q.answerer!=null) h+=`<div class="answerer">Отвечает: <b>${esc(pname(Q.answerer))}</b>${Q.penalty?` · ошибка: −${fmt(Q.penalty)}`:""}</div>`;
+      h+=`<p class="qtext">${esc(q.q)}</p>${mediaHTML(q.media)}`;
+      if(Q.stage==="question"){
+        h+=`<div class="hostans"><p class="lbl">Ответ · видите только вы</p><p>${esc(q.a)}</p></div>${feedHTML()}<div class="row"><button class="btn gold" id="reveal">Показать ответ всем</button></div>`;
+      } else {
+        h+=`<p class="atext">${esc(q.a)}</p>${feedHTML()}`;
+        if(Q.answerer!=null) h+=`<div class="row"><button class="btn ok" id="right">Верно · +${fmt(Q.value)}</button><button class="btn bad" id="wrongB">Неверно${Q.penalty?` · −${fmt(Q.penalty)}`:""}</button></div>`;
+        else h+=`<div><p class="lbl">Или засчитать вручную (ответ из чата)</p>${chips(null)}</div><div class="row"><button class="btn ghost" id="nobody">Никто не угадал</button></div>`;
+      }
+    }
+    h+=`</div>`;
+    o.innerHTML=h; bind(o); bindVoice(o);
+    const m=o.querySelector(".modal"); if(m&&!animate) m.scrollTop=scrollTop;
+    push();
+  }
+  function award(i){ S.chooser=i; addScore(i,Q.value); fx("correct",160); closeQ(true); }
+  function bind(o){
+    const q=Q.q;
+    o.querySelector(".close").onclick=()=>closeQ(false);
+    o.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+      const i=+c.dataset.i;
+      if(Q.stage==="answer"&&Q.answerer==null){ award(i); return; }
+      Q.pick=i; if(q.special==="auction"&&Q.bids[i]) Q.bet=Q.bids[i]; showQ(false);
+    });
+    o.querySelectorAll("[data-yes]").forEach(b=>b.onclick=()=>{ const a=Q.answers[+b.dataset.yes]; if(Q.answerer!=null&&a.i===Q.answerer){ o.querySelector("#right")?.click(); return; } award(a.i); });
+    o.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>{ Q.answers[+b.dataset.no].st="no"; showQ(false); });
+    o.querySelectorAll("[data-bid]").forEach(b=>b.onclick=()=>{ Q.pick=+b.dataset.bid; Q.bet=+b.dataset.v; showQ(false); });
+    const bi=o.querySelector("#betIn"); if(bi) bi.oninput=()=>{ Q.bet=+bi.value||Q.price; };
+    const go=o.querySelector("#go"); if(go) go.onclick=()=>{
+      if(q.special==="cat"){ Q.answerer=Q.pick; Q.penalty=0; }
+      if(q.special==="auction"){ const b=Math.max(Q.price,Q.bet||Q.price); Q.value=b; Q.penalty=b; Q.answerer=Q.pick; }
+      if(q.special==="trap"){ Q.answerer=S.chooser!=null?S.chooser:Q.pick; }
+      Q.stage="question"; Q.openedAt=Date.now(); fx("open"); startTimer(30); showQ(true);
+    };
+    const gift=o.querySelector("#gift"); if(gift) gift.onclick=()=>{ const who=S.chooser!=null?S.chooser:Q.pick; addScore(who,Q.price); fx("fanfare",260); closeQ(true); };
+    const rv=o.querySelector("#reveal"); if(rv) rv.onclick=()=>{ stopTimer(); Q.stage="answer"; fx("reveal"); showQ(true); };
+    const right=o.querySelector("#right"); if(right) right.onclick=()=>{ S.chooser=Q.answerer; addScore(Q.answerer,Q.value); fx("correct",160); closeQ(true); };
+    const wr=o.querySelector("#wrongB"); if(wr) wr.onclick=()=>{ if(Q.penalty) addScore(Q.answerer,-Q.penalty); fx("wrong"); closeQ(true); };
+    const nb=o.querySelector("#nobody"); if(nb) nb.onclick=()=>{ fx("wrong"); closeQ(true); };
+    const tp=o.querySelector("#tpause"); if(tp) tp.onclick=()=>{ tPaused=!tPaused; tp.textContent=tPaused?"Дальше":"Пауза"; };
+  }
+
+  /* --- таймер --- */
+  function startTimer(sec){
+    stopTimer(); tLeft=sec; tTotal=sec; tPaused=false;
+    timerId=setInterval(()=>{
+      if(tPaused) return;
+      tLeft--; paintTimer(tLeft,tTotal);
+      const m={type:"timer",left:tLeft,total:tTotal}; send(m); phonesSend(m);
+      if(tLeft<=5&&tLeft>0) fx("tick");
+      if(tLeft<=0){ clearInterval(timerId); timerId=null; fx("timeup"); }
+    },1000);
+  }
+  function stopTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } }
+
+  /* --- финал --- */
+  function renderFinal(){
+    const F=S.final, st=$("#stage"); if(!st) return;
+    const focusId=document.activeElement?.dataset?.bet;
+    const elig=S.players.map((p,i)=>({...p,i})).filter(p=>p.score>0);
+    const steps=["Тема и ставки","Вопрос","Ответ и итоги"];
+    let h=`<div class="final-card"><div class="steps">${steps.map((s,i)=>`<span class="${F.step===i?"on":""}">${i+1}. ${s}</span>`).join("")}</div><h2>Финал: <span class="theme-name">${esc(GAME.final.theme)}</span></h2>`;
+    if(F.step===0){
+      h+=`<p>Играют все, у кого больше нуля. Ставки приходят с телефонов автоматически, а ставку из личных сообщений Zoom можно вписать руками. Ставки видите только вы.</p>
+      <div class="tablewrap"><table class="ftable"><thead><tr><th>Игрок</th><th>Счёт</th><th>Ставка</th></tr></thead><tbody>`+
+      (elig.length?elig.map(p=>`<tr><td>${esc(p.name)}</td><td class="num">${fmt(p.score)}</td><td><input type="number" min="0" max="${p.score}" step="100" data-bet="${p.i}" value="${F.bets[p.i]??""}" placeholder="—" aria-label="Ставка ${esc(p.name)}"></td></tr>`).join(""):`<tr><td colspan="3">Пока ни у кого нет баллов — сыграйте раунды или поправьте счёт справа.</td></tr>`)+
+      `</tbody></table></div><div class="row"><button class="btn gold" id="fNext">Ставки приняты → показать вопрос</button><span class="demo-note">Ставок: ${Object.keys(F.bets).length} из ${elig.length}</span></div>`;
+    } else if(F.step===1){
+      h+=`<div class="row" style="justify-content:space-between"><p class="qtext" style="flex:1;min-width:240px;font-size:clamp(20px,2.4vw,30px)">${esc(GAME.final.q)}</p>${timerHTML(tLeft,tTotal,tPaused?"Дальше":"Пауза")}</div>
+      <div class="hostans"><p class="lbl">Ответ · видите только вы</p><p>${esc(GAME.final.a)}</p></div>
+      <div class="tablewrap"><table class="ftable"><thead><tr><th>Игрок</th><th>Ставка</th><th>Ответ с телефона</th></tr></thead><tbody>`+
+      elig.map(p=>`<tr><td>${esc(p.name)}</td><td class="num">${fmt(F.bets[p.i]||0)}</td><td>${F.answers[p.i]?esc(F.answers[p.i]):'<span class="demo-note">ждём…</span>'}</td></tr>`).join("")+
+      `</tbody></table></div><div class="row"><button class="btn ghost" id="fBack">← Назад к ставкам</button><button class="btn gold" id="fNext">Показать ответ всем</button></div>`;
+    } else {
+      h+=`<p class="atext" style="font-size:clamp(22px,3vw,36px)">${esc(GAME.final.a)}</p>
+      <div class="tablewrap"><table class="ftable"><thead><tr><th>Игрок</th><th>Ставка</th><th>Ответ</th><th>Верно?</th></tr></thead><tbody>`+
+      elig.map(p=>`<tr><td>${esc(p.name)}</td><td class="num">${fmt(F.bets[p.i]||0)}</td><td>${esc(F.answers[p.i]||"—")}</td><td><input type="checkbox" data-ok="${p.i}" ${F.correct[p.i]?"checked":""} aria-label="${esc(p.name)} ответила верно"></td></tr>`).join("")+
+      `</tbody></table></div><div class="row"><button class="btn ghost" id="fBack">← Назад</button>${S.done?`<button class="btn tang" id="fShow">Показать итоги ещё раз</button>`:`<button class="btn tang" id="fNext">🏆 Подвести итоги</button>`}</div>`;
+    }
+    st.innerHTML=h+`</div>`;
+    st.querySelectorAll("[data-bet]").forEach(inp=>inp.oninput=()=>{ const i=+inp.dataset.bet; if(inp.value===""){ delete F.bets[i]; } else F.bets[i]=Math.min(S.players[i].score,Math.max(0,+inp.value||0)); save(); });
+    if(focusId!=null){ const el=st.querySelector(`[data-bet="${focusId}"]`); el&&el.focus(); }
+    st.querySelectorAll("[data-ok]").forEach(c=>c.onchange=()=>{ F.correct[+c.dataset.ok]=c.checked; save(); });
+    const tp=st.querySelector("#tpause"); if(tp) tp.onclick=()=>{ tPaused=!tPaused; tp.textContent=tPaused?"Дальше":"Пауза"; };
+    const nx=$("#fNext"); if(nx) nx.onclick=()=>{
+      if(F.step===0){ F.step=1; fx("special"); startTimer(60); update(); return; }
+      if(F.step===1){ stopTimer(); F.step=2; fx("reveal"); update(); return; }
+      elig.forEach(p=>{ const b=F.bets[p.i]||0; S.players[p.i].score+=F.correct[p.i]?b:-b; });
+      S.done=true; showPodium();
+    };
+    const bk=$("#fBack"); if(bk) bk.onclick=()=>{ stopTimer(); F.step--; update(); };
+    const sh=$("#fShow"); if(sh) sh.onclick=showPodium;
+  }
+  function showPodium(){
+    S.podium=true; update();
+    const top=S.players.map(p=>({...p})).sort((a,b)=>b.score-a.score).slice(0,3);
+    infoModal(`<h2>Итоги игры 🏆</h2>${podiumHTML(top)}<p class="demo-note">Итоги сейчас на экране и на телефонах. Закройте это окно, чтобы убрать их.</p>`, o=>{ o.querySelector(".close").onclick=closeInfo; });
+    fx("fanfare",400);
+  }
+
+  /* --- инфо-окна --- */
+  function questions(){ infoModal(`
+    <h2>Вопросы</h2>
+    <p>Сейчас: <b>${GAME===DEMO?"демо-вопросы":"ваш файл"}</b>. Свои вопросы загружаются файлом <code>.json</code> и хранятся только в этом браузере, на сайт они не попадают. Экран и телефоны получают вопрос только в момент показа, а ответ — после кнопки «Показать ответ всем».</p>
+    <p>Шаблон файла: <code>voprosy-shablon.json</code> (лежит рядом с игрой). Фото и голосовые можно указать ссылкой или вставить внутрь файла.</p>
+    <div class="row"><label class="btn gold" for="qfile" style="cursor:pointer">Загрузить файл</label><input id="qfile" type="file" accept=".json,application/json" hidden>${GAME===DEMO?"":`<button class="btn ghost" id="qdemo">Вернуть демо-вопросы</button>`}</div>
+    <p id="qmsg" class="demo-note"></p>`, o=>{
+      o.querySelector("#qfile").onchange=e=>{
+        const f=e.target.files[0]; if(!f) return;
+        const rd=new FileReader();
+        rd.onload=()=>{
+          try{
+            const g=JSON.parse(rd.result);
+            if(!validGame(g)) throw new Error("bad");
+            if(!Array.isArray(g.players)||!g.players.length) g.players=S.players.map(p=>p.name);
+            lset(QKEY,JSON.stringify(g)); GAME=g;
+            const old={}; S.players.forEach(p=>old[p.name]=p.score);
+            S=fresh(); S.players=GAME.players.map(n=>({name:n,score:old[n]||0}));
+            Q=null; hideOverlay(); update();
+          }catch(err){ o.querySelector("#qmsg").textContent="Не получилось прочитать файл. Проверьте, что он сделан по шаблону: в каждой теме столько вопросов, сколько цен в раунде."; }
+        };
+        rd.readAsText(f);
+      };
+      const d=o.querySelector("#qdemo"); if(d) d.onclick=()=>{ try{ localStorage.removeItem(QKEY); }catch(e){} GAME=DEMO; S=fresh(); Q=null; hideOverlay(); update(); };
+    }); }
+  function rules(){ infoModal(`
+    <h2>Правила и тайминг</h2>
+    <h3>Как играем (каждая сама за себя)</h3>
+    <ul>
+      <li>В Zoom вы демонстрируете окно «Экран для показа» со звуком. Пульт не показываете.</li>
+      <li>В начале выводите QR-код на экран. Участницы сканируют его телефоном и выбирают своё имя.</li>
+      <li>Когда открыт вопрос, каждая пишет ответ на телефоне. Одна попытка. На пульте ответы выстраиваются по порядку, со временем.</li>
+      <li>После «Показать ответ всем» засчитайте первый правильный ответ кнопкой ✓. Неправильные отметьте ✕ — штрафа нет.</li>
+      <li>Кто ответила правильно, та выбирает следующую клетку.</li>
+      <li>Если у кого-то не работает телефон, она пишет в чат Zoom, а вы засчитываете кнопкой с её именем.</li>
+    </ul>
+    <h3>Особые клетки</h3>
+    <div class="specials-grid">
+      <div><b>🐱 Кот в мешке</b>Вопрос нужно подарить другой участнице. Тема меняется.</div>
+      <div><b>🔨 Аукцион</b>Ставки с телефонов, отвечает та, у кого ставка выше.</div>
+      <div><b>💣 Ловушка</b>Отвечает только открывшая: ×2 или минус.</div>
+      <div><b>🎅 Новогоднее чудо</b>Баллы бесплатно, просто так.</div>
+    </div>
+    <h3>Тайминг на 1,5 часа</h3>
+    <div class="tablewrap"><table class="plan"><thead><tr><th>Время</th><th>Что происходит</th><th>Вопросов</th></tr></thead><tbody>
+      <tr><td>0:00–0:10</td><td>Сбор, вход по QR, правила, пробный вопрос</td><td>1</td></tr>
+      <tr><td>0:10–0:35</td><td>Раунд 1 «Разогрев» — 4 темы</td><td>20</td></tr>
+      <tr><td>0:35–0:40</td><td>Пауза, музыка, чай</td><td>—</td></tr>
+      <tr><td>0:40–1:05</td><td>Раунд 2 «Жара» — фото, голос, рисунки</td><td>15</td></tr>
+      <tr><td>1:05–1:20</td><td>🎄 Новогодний раунд — 2 темы</td><td>10</td></tr>
+      <tr><td>1:20–1:30</td><td>Финал со ставками, итоги, номинации</td><td>1</td></tr>
+    </tbody></table></div>
+    <p>В среднем 1,5 минуты на вопрос. Не успеваете — переходите к следующему раунду вкладкой сверху.</p>`); }
+  function bank(){ infoModal(`
+    <h2>Банк вопросов для анкеты</h2>
+    <p>12 тем. Руководители выбирают 8 (4 в первый раунд, 3 во второй, 1 в новогодний) плюс обязательную новогоднюю. В каждой теме 2 вопроса для анкеты, максимум 3: на каждый ответят 14 человек, этого хватает на 5 клеток. Вся анкета получается около 20 вопросов.</p>
+    <div class="bank">${BANK.map(c=>`<section><h4>${c.em} ${esc(c.name)}</h4><p class="kind">${esc(c.kind)}</p><ol>${c.qs.map(x=>`<li>${esc(x)}</li>`).join("")}</ol></section>`).join("")}</div>`); }
+  function players(){ infoModal(`
+    <h2>Игроки</h2><p>По одному имени в строке. Эти же имена участницы увидят на телефоне при входе. Счёт сохраняется у тех, чьё имя не поменялось.</p>
+    <textarea id="pnames" aria-label="Имена игроков">${esc(S.players.map(p=>p.name).join("\n"))}</textarea>
+    <div class="row"><button class="btn gold" id="psave">Сохранить</button></div>`, o=>{
+      o.querySelector("#psave").onclick=()=>{
+        const names=[...new Set(o.querySelector("#pnames").value.split("\n").map(s=>s.trim()).filter(Boolean))]; if(!names.length) return;
+        const old={}; S.players.forEach(p=>old[p.name]=p.score);
+        S.players=names.map(n=>({name:n,score:old[n]||0})); S.chooser=null; S.final={step:0,bets:{},correct:{},answers:{}};
+        conns.forEach(c=>{ c.player=null; try{ c.conn.send({type:"kicked"}); }catch(e){} });
+        hideOverlay(); update();
+      };
+    }); }
+  return {start};
+})();
+
+/* ===================== ЭКРАН ДЛЯ ПОКАЗА ===================== */
+const Screen=(()=>{
+  let VM=null, lastKey="", lastQR="";
+  function start(){
+    $("#app").innerHTML=`<div class="wrap scr" id="scr"><div class="wait"><div><b>Ждём пульт ведущей…</b>Откройте эту же страницу во втором окне этого браузера и выберите «Пульт ведущей».</div></div></div>
+      <div class="starter" id="starter"><div><span style="font-size:56px">📺</span><b style="font-family:var(--display);font-size:24px">Экран для показа</b><p>Нажмите, чтобы включить звук и полноэкранный режим. Потом демонстрируйте это окно в Zoom.</p><button class="btn gold" id="startBtn">Включить экран</button><button class="btn ghost" id="backBtn">Это окно — пульт</button></div></div>`;
+    $("#startBtn").onclick=()=>{ ac(); try{ const p=document.documentElement.requestFullscreen?.(); p&&p.catch(()=>{}); }catch(e){} $("#starter").remove(); };
+    $("#backBtn").onclick=()=>{ sset("svoi-role","host"); try{ history.replaceState(null,"","#host"); }catch(e){} location.reload(); };
+    onMsg=m=>{
+      if(m.type==="state"){ VM=m.vm; soundOn=VM.sound; render(); }
+      else if(m.type==="fx"){ SFX[m.name]&&SFX[m.name](); confetti(m.conf); }
+      else if(m.type==="timer"){ paintTimer(m.left,m.total); if(VM) VM.timer={left:m.left,total:m.total}; }
+    };
+    send({type:"hello"});
+    setInterval(()=>send({type:"ping"}),2000);
+  }
+  function render(){
+    const root=$("#scr"); if(!VM) return;
+    const on=new Set(VM.online||[]);
+    let h=`<div class="scr-head"><div class="logo"><h1>Свои<span>&nbsp;люди</span></h1></div><div class="scr-round">${esc(VM.roundLabel)}</div></div><div class="scr-main"><section>`;
+    if(VM.board){
+      h+=`<div class="chooser">Выбирает: <strong>${VM.chooser!=null&&VM.players[VM.chooser]?esc(VM.players[VM.chooser].name):"—"}</strong></div>`+boardHTML(VM.board,false);
+    } else if(VM.final){ h+=finalHTML(); }
+    h+=`</section><aside class="scores"><h2>Счёт</h2><ul class="plist">${scoresHTML(VM.players,VM.chooser,false,on)}</ul>${VM.peerId?`<div class="qrbox"><div class="qr" id="qrSmall"></div><p>Отвечать с телефона: наведите камеру на код</p></div>`:""}</aside></div>`;
+    root.innerHTML=h;
+    if(VM.peerId) qrInto($("#qrSmall"),phoneLink(VM.peerId));
+    const o=$("#overlay");
+    const q=VM.q;
+    const key=JSON.stringify([q&&[q.qid,q.stage,q.answerer,q.pick,q.value,q.answeredCount,q.bidsCount],VM.podium&&1,VM.showQR&&[VM.peerId,VM.online]]);
+    if(key===lastKey) return;
+    lastKey=key;
+    if(VM.podium){ o.hidden=false; o.innerHTML=`<div class="stage-full"><h2 class="qtext">Итоги игры 🏆</h2><div style="width:min(1000px,100%);display:flex;flex-direction:column;gap:20px">${podiumHTML(VM.podium)}</div></div>`; }
+    else if(q){ o.hidden=false; o.innerHTML=stageHTML(); bindVoice(o); }
+    else if(VM.showQR&&VM.peerId){
+      o.hidden=false;
+      o.innerHTML=`<div class="stage-full"><div class="qrbig"><h2 class="qtext">Заходите с телефона 📱</h2><div class="qr" id="qrBig"></div><p class="sent">Наведите камеру на код и выберите своё имя</p><div class="joined">${VM.players.map((p,i)=>`<span class="${on.has(i)?"":"off"}">${on.has(i)?"✓ ":""}${esc(p.name)}</span>`).join("")}</div></div></div>`;
+      qrInto($("#qrBig"),phoneLink(VM.peerId));
+    }
+    else { o.hidden=true; o.innerHTML=""; }
+  }
+  function stageHTML(){
+    const s=VM.q, sp=s.special?SPECIALS[s.special]:null;
+    const ans=s.answerer!=null&&VM.players[s.answerer]?VM.players[s.answerer].name:null;
+    if(s.stage==="special"){
+      let extra="";
+      if(s.special==="cat") extra=s.pick?`<p>Вопрос получает: <b style="color:var(--gold)">${esc(s.pick)}</b></p>`:`<p style="color:var(--muted)">Выбираем, кому подарить…</p>`;
+      if(s.special==="auction") extra=s.pick?`<p>Торги выиграла: <b style="color:var(--gold)">${esc(s.pick)}</b></p>`:`<p style="color:var(--muted)">Минимальная ставка — ${fmt(s.price)}. Ставок: ${s.bidsCount}</p>`;
+      return `<div class="stage-full"><div class="special"><div class="big">${sp.icon}</div><h2>${sp.name}</h2><p>${esc(sp.text(s.opener))}</p>${extra}</div></div>`;
+    }
+    const themeLabel=s.special==="cat"?`${esc(s.em)} <b style="color:var(--tangerine)">${esc(s.catTheme)}</b>`:`${esc(s.em)} ${esc(s.theme)}`;
+    let h=`<div class="stage-full"><div class="qmeta"><span class="price">${fmt(s.value)}</span><span>${themeLabel}</span>${sp?`<span>· ${sp.icon} ${sp.name}</span>`:""}</div>`;
+    if(ans) h+=`<div class="answerer">Отвечает: <b>${esc(ans)}</b></div>`;
+    h+=`<p class="qtext">${esc(s.text)}</p>${mediaHTML(s.media)}`;
+    if(s.stage==="question") h+=timerHTML(VM.timer.left,VM.timer.total||30,false)+(ans?"":`<p class="sent">Ответов с телефонов: ${s.answeredCount}</p>`);
+    else h+=`<p class="atext">${esc(s.answer)}</p>`;
+    return h+`</div>`;
+  }
+  function finalHTML(){
+    const F=VM.final, st=F.step;
+    let h=`<div class="final-card" style="text-align:center;align-items:center"><p class="lbl">Финал</p><h2><span class="theme-name">${esc(F.theme)}</span></h2>`;
+    if(st===0) h+=`<p style="font-size:clamp(17px,1.8vw,24px);max-width:40ch">Делаем ставки на телефонах: от 0 до всего своего счёта. Ставок: ${F.betsIn}</p>`;
+    if(st>=1) h+=`<p class="qtext">${esc(F.q)}</p>`;
+    if(st===1) h+=timerHTML(VM.timer.left,VM.timer.total||60,false)+`<p style="color:var(--muted)">Ответы на телефонах. Пришло: ${F.answersIn}</p>`;
+    if(st===2) h+=`<p class="atext">${esc(F.a)}</p>`;
+    return h+`</div>`;
+  }
+  return {start};
+})();
+
+/* ===================== ТЕЛЕФОН УЧАСТНИЦЫ ===================== */
+const Phone=(()=>{
+  let hostId, peer=null, conn=null, VM=null, me=null, status="Подключаемся…", statusErr=false, sent={}, retry=null, lastHTML="";
+  const MEKEY=()=>"svoi-me-"+hostId;
+  function start(id){
+    hostId=id;
+    document.getElementById("snow").style.opacity=".5";
+    $("#app").innerHTML=`<div class="phone" id="ph"></div>`;
+    try{ sent=JSON.parse(lget("svoi-sent-"+hostId))||{}; }catch(e){ sent={}; }
+    render(); connect();
+  }
+  function saveSent(){ lset("svoi-sent-"+hostId,JSON.stringify(sent)); }
+  function setStatus(t,err){ status=t; statusErr=!!err; render(); }
+  function connect(){
+    clearTimeout(retry);
+    if(typeof Peer==="undefined"){ setStatus("Не загрузилась связь. Отвечайте в чат Zoom.",true); return; }
+    if(!peer||peer.destroyed){
+      peer=new Peer({debug:0});
+      peer.on("open",()=>dial());
+      peer.on("error",e=>{
+        if(e.type==="peer-unavailable") setStatus("Ведущая ещё не открыла пульт. Пробуем снова…",true);
+        else setStatus("Связь пропала. Пробуем снова…",true);
+        retry=setTimeout(connect,3000);
+      });
+      peer.on("disconnected",()=>{ try{ peer.reconnect(); }catch(e){} });
+    } else if(peer.open) dial();
+  }
+  function dial(){
+    try{ conn&&conn.close(); }catch(e){}
+    conn=peer.connect(hostId,{reliable:true});
+    conn.on("open",()=>{ setStatus("На связи",false); const n=lget(MEKEY()); if(n) conn.send({type:"join",name:n}); });
+    conn.on("data",onHost);
+    conn.on("close",()=>{ setStatus("Связь пропала. Переподключаемся…",true); retry=setTimeout(connect,2000); });
+  }
+  function onHost(m){
+    if(!m||typeof m!=="object") return;
+    if(m.type==="state"){
+      const prevQ=VM&&VM.q&&VM.q.qid;
+      VM=m.vm;
+      if(me!=null&&(!VM.players[me]||VM.players[me].name!==lget(MEKEY()))) me=null;
+      if(me==null){ const n=lget(MEKEY()); const i=VM.players.findIndex(p=>p.name===n); if(i>=0&&(VM.online||[]).includes(i)) me=i; }
+      render(prevQ!==(VM.q&&VM.q.qid));
+    }
+    else if(m.type==="joined"){ me=m.idx; render(); }
+    else if(m.type==="kicked"){ me=null; try{ localStorage.removeItem(MEKEY()); }catch(e){} render(); }
+    else if(m.type==="got"){ sent[m.qid]=sent[m.qid]||true; saveSent(); render(); }
+    else if(m.type==="timer"){ paintTimer(m.left,m.total); if(VM) VM.timer={left:m.left,total:m.total}; }
+  }
+  function sendHost(msg){ try{ if(conn&&conn.open){ conn.send(msg); return true; } }catch(e){} return false; }
+
+  function render(newQ){
+    const root=$("#ph"); if(!root) return;
+    const draft=root.querySelector("#ans")?.value;
+    let h=`<div class="ph-head"><div class="logo"><h1>Свои<span>&nbsp;люди</span></h1></div>`;
+    if(VM&&me!=null&&VM.players[me]){
+      const order=VM.players.map((p,i)=>({s:p.score,i})).sort((a,b)=>b.s-a.s), place=order.findIndex(o=>o.i===me)+1;
+      h+=`<div class="ph-me"><b>${esc(VM.players[me].name)}</b><span>${fmt(VM.players[me].score)}</span> <small>· ${place} место</small></div>`;
+    }
+    h+=`</div>`;
+    if(!VM){ h+=`<div class="ph-card"><div class="big-em">📡</div><h2>${esc(status)}</h2><p class="muted">Держите эту страницу открытой всю игру.</p></div>`; }
+    else if(me==null){
+      const on=new Set(VM.online||[]);
+      h+=`<div class="ph-card"><h2>Кто вы?</h2><p class="muted">Выберите своё имя</p><div class="names">${VM.players.map((p,i)=>`<button data-name="${esc(p.name)}" class="${on.has(i)?"taken":""}">${esc(p.name)}${on.has(i)?" ✓":""}</button>`).join("")}</div></div>`;
+    }
+    else h+=gameHTML();
+    h+=`<p class="ph-status${statusErr?" err":""}">${esc(status)}</p>`;
+    if(h===lastHTML) return;
+    lastHTML=h;
+    const hadFocus=document.activeElement&&document.activeElement.id==="ans";
+    root.innerHTML=h;
+    if(hadFocus&&!newQ) root.querySelector("#ans")?.focus();
+    root.querySelectorAll("[data-name]").forEach(b=>b.onclick=()=>{ lset(MEKEY(),b.dataset.name); sendHost({type:"join",name:b.dataset.name}); });
+    const ans=root.querySelector("#ans"); if(ans){ if(draft&&!newQ) ans.value=draft; }
+    const form=root.querySelector("form"); if(form) form.onsubmit=e=>{ e.preventDefault(); submit(form); };
+  }
+  function submit(form){
+    const kind=form.dataset.kind, qid=form.dataset.qid, inp=form.querySelector("input");
+    const v=inp.value.trim(); if(!v) return;
+    let ok=false;
+    if(kind==="answer") ok=sendHost({type:"answer",qid,text:v});
+    if(kind==="bid") ok=sendHost({type:"bid",qid,amount:+v});
+    if(kind==="fbet") ok=sendHost({type:"fbet",amount:+v});
+    if(kind==="fans") ok=sendHost({type:"fans",text:v});
+    if(ok){ sent[qid]="pending:"+v; saveSent(); render(); }
+    else setStatus("Не отправилось — нет связи. Напишите ответ в чат Zoom.",true);
+  }
+  function sentBadge(qid,label){ const s=sent[qid]; if(!s) return ""; const v=typeof s==="string"?s.replace(/^pending:/,""):""; return `<div class="ok-badge">✓ ${label}${v?": «"+esc(v)+"»":""}</div>`; }
+  function gameHTML(){
+    const V=VM, myScore=V.players[me].score;
+    if(V.podium){
+      const place=V.players.map((p,i)=>({s:p.score,i})).sort((a,b)=>b.s-a.s).findIndex(o=>o.i===me)+1;
+      return `<div class="ph-card" style="text-align:center"><div class="big-em">${place===1?"🥇":place===2?"🥈":place===3?"🥉":"🎄"}</div><h2>${place} место</h2><p class="muted">${fmt(myScore)} баллов. С наступающим!</p></div>`;
+    }
+    if(V.final){
+      const F=V.final;
+      if(F.step===0){
+        if(myScore<=0) return `<div class="ph-card"><div class="big-em">🍿</div><h2>Финал: ${esc(F.theme)}</h2><p class="muted">В финале играют те, у кого больше нуля. Болеем за остальных!</p></div>`;
+        return `<div class="ph-card"><p class="lbl">Финал · ${esc(F.theme)}</p><h2>Ваша ставка</h2><p class="muted">От 0 до ${fmt(myScore)}. Угадаете — прибавится, нет — вычтется.</p>${sentBadge("fbet","Ставка принята")||`<form data-kind="fbet" data-qid="fbet"><input id="ans" type="number" inputmode="numeric" min="0" max="${myScore}" step="100" placeholder="Например, ${Math.min(myScore,500)}" aria-label="Ставка"><div style="height:10px"></div><button class="btn gold">Поставить</button></form>`}</div>`;
+      }
+      if(F.step===1){
+        if(myScore<=0&&!sent.fbet) return `<div class="ph-card"><div class="big-em">🍿</div><h2>${esc(F.q)}</h2><p class="muted">Угадывайте про себя, болеем!</p></div>`;
+        return `<div class="ph-card"><p class="lbl">Финал</p><p class="q">${esc(F.q)}</p><span class="ph-timer" data-phtimer></span>${sentBadge("fans","Ответ отправлен")||`<form data-kind="fans" data-qid="fans"><input id="ans" type="text" maxlength="200" placeholder="Ваш ответ" aria-label="Ответ" autocomplete="off"><div style="height:10px"></div><button class="btn gold">Отправить</button></form>`}</div>`;
+      }
+      return `<div class="ph-card"><p class="lbl">Ответ финала</p><h2 style="color:var(--mint)">${esc(F.a)}</h2></div>`;
+    }
+    const q=V.q;
+    if(!q){
+      const mine=V.chooser===me;
+      return `<div class="ph-card" style="text-align:center"><div class="big-em">${mine?"⭐":"👀"}</div><h2>${mine?"Ваш ход!":"Смотрим на экран"}</h2><p class="muted">${mine?"Назовите вслух тему и цену вопроса.":"Ждём, пока выберут вопрос."}</p></div>`;
+    }
+    const sp=q.special?SPECIALS[q.special]:null;
+    if(q.stage==="special"){
+      if(q.special==="auction"){
+        const max=Math.max(q.price,myScore);
+        return `<div class="ph-card"><div class="big-em">🔨</div><h2>Аукцион!</h2><p class="muted">Ставка от ${fmt(q.price)} до ${fmt(max)}. Отвечает та, у кого больше.</p>${q.pick?`<p>Торги выиграла: <b>${esc(q.pick)}</b></p>`:(sentBadge(q.qid,"Ставка принята")||`<form data-kind="bid" data-qid="${esc(q.qid)}"><input id="ans" type="number" inputmode="numeric" min="${q.price}" max="${max}" step="100" placeholder="${q.price}" aria-label="Ставка"><div style="height:10px"></div><button class="btn gold">Поставить</button></form>`)}</div>`;
+      }
+      const iAmOpener=q.openerIdx===me;
+      let txt=sp.text(iAmOpener?"Вы":q.opener);
+      if(q.special==="cat"&&iAmOpener) txt="Выберите, кому подарить вопрос, и скажите вслух.";
+      return `<div class="ph-card" style="text-align:center"><div class="big-em">${sp.icon}</div><h2>${sp.name}</h2><p class="muted">${esc(txt)}</p>${q.pick?`<p>Вопрос получает: <b>${esc(q.pick)}</b></p>`:""}</div>`;
+    }
+    const head=`<div class="qmeta"><span class="price">${fmt(q.value)}</span><span>${esc(q.em)} ${esc(q.special==="cat"?q.catTheme:q.theme)}</span></div><p class="q">${esc(q.text)}</p>`;
+    if(q.stage==="answer"){
+      const s=sent[q.qid];
+      return `<div class="ph-card">${head}<p class="lbl">Правильный ответ</p><h2 style="color:var(--mint)">${esc(q.answer)}</h2>${s&&typeof s==="string"?`<p class="muted">Ваш ответ: «${esc(s.replace(/^pending:/,""))}»</p>`:""}</div>`;
+    }
+    if(q.answerer!=null&&q.answerer!==me){
+      const nm=V.players[q.answerer]?.name||"";
+      return `<div class="ph-card">${head}<p class="muted">Отвечает только <b>${esc(nm)}</b>. Подсказывать нельзя 🤫</p></div>`;
+    }
+    return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${sentBadge(q.qid,"Ответ отправлен")||`<form data-kind="answer" data-qid="${esc(q.qid)}"><input id="ans" type="text" maxlength="200" placeholder="Ваш ответ" aria-label="Ответ" autocomplete="off" enterkeyhint="send"><div style="height:10px"></div><button class="btn gold">Отправить</button></form><p class="muted" style="font-size:13px">Одна попытка. Кто первой ответит правильно, получит баллы.</p>`}</div>`;
+  }
+  return {start};
+})();
+
+boot();
+</script>
+
+</body>
+</html>
