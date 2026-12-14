@@ -165,6 +165,27 @@ button.cell:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24p
 .feed .acts .y{background:var(--mint);color:#032515}
 .feed .acts .x{background:var(--rose);color:#2a0008}
 .feed .empty{color:var(--muted);font-size:14px;margin:0}
+.feed li.yes{background:#3ddc9726;box-shadow:inset 3px 0 0 var(--mint)}
+.feed .first{margin-top:10px}
+
+/* Варианты ответа A–D */
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(900px,100%)}
+.opt{position:relative;display:flex;align-items:center;gap:12px;text-align:left;background:var(--cell);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-weight:600;font-size:clamp(15px,1.6vw,22px);color:var(--snow);overflow:hidden;min-width:0}
+.opt .let{flex:none;width:clamp(28px,2.6vw,40px);height:clamp(28px,2.6vw,40px);border-radius:50%;display:grid;place-items:center;background:var(--night);color:var(--gold);font-family:var(--display);font-weight:900;font-size:clamp(13px,1.2vw,18px)}
+.opt .ot{position:relative;z-index:1;overflow-wrap:anywhere;flex:1}
+.opt .cnt{position:relative;z-index:1;font-family:var(--display);font-size:clamp(13px,1.2vw,18px);color:var(--muted);font-variant-numeric:tabular-nums}
+.opt .bar{position:absolute;inset:0 auto 0 0;background:#f3f1ff14;transition:width .6s ease}
+.opt.right{background:#3ddc9733;border-color:var(--mint)}
+.opt.right .let{background:var(--mint);color:#032515}
+.opt.dim{opacity:.55}
+.opt.mine{outline:3px solid var(--gold);outline-offset:-3px}
+.opt.mine.wrong{outline-color:var(--rose)}
+button.opt:hover:not(:disabled){border-color:var(--gold)}
+button.opt:disabled{cursor:default}
+.ph-card .opts{grid-template-columns:minmax(0,1fr)}
+.ph-card .opt{padding:16px;font-size:18px}
+.modal .opts{width:100%}
+@media (max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
 
 .special{text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;padding-block:10px}
 .special .big{font-size:clamp(70px,12vw,140px);line-height:1;animation:wobble 1s ease}
@@ -340,37 +361,37 @@ const DEMO = {
  rounds: [
  { id:"r1", tab:"Раунд 1", title:"Разогрев", prices:[100,200,300,400,500], themes:[
   { em:"🧸", name:"Детсадовская группа", sub:"детство", qs:[
-    {q:"В детстве она мечтала стать дрессировщицей тигров, а стала одной из нас. Кто это?", a:"Катя 🐯 Тигров пока не дрессирует, только подрядчиков"},
+    {q:"В детстве она мечтала стать дрессировщицей тигров, а стала одной из нас. Кто это?", a:"Катя 🐯 Тигров пока не дрессирует, только подрядчиков", options:["Лена","Маша","Катя","Оля"], correct:2},
     {special:"cat", catTheme:"Звёзды на стене", q:"Кто висел на плакате над кроватью у Вики в 14 лет? Подсказка: бледный, загадочный, блестел на солнце.", a:"Роберт Паттинсон 🧛"},
     {q:"Эта снежинка 1996 года прямо сейчас сидит с нами в Zoom. Кто это?", a:"Лена ❄️", media:{type:"photo", emoji:"👧🎀❄️", cap:"детское фото из анкеты"}},
     {q:"Какой бизнес открыла Маша в 8 лет?", a:"Продавала соседям «лечебные» камушки по 5 рублей. Выручка — 15 рублей 💰"},
     {q:"Кто до 12 лет верила, что если проглотить арбузную косточку, в животе вырастет арбуз?", a:"Оля 🍉"}
   ]},
   { em:"📊", name:"Мы в цифрах", sub:"статистика анкеты", qs:[
-    {q:"Сколько из нас — совы?", a:"9 из 14 🦉"},
-    {q:"Кошки или собаки: кто победил в отделе и с каким счётом?", a:"Кошки, 8 : 6 🐈"},
+    {q:"Сколько из нас — совы?", a:"9 из 14 🦉", options:["5 из 14","7 из 14","9 из 14","12 из 14"], correct:2},
+    {q:"Кошки или собаки: кто победил в отделе и с каким счётом?", a:"Кошки, 8 : 6 🐈", options:["Собаки, 8 : 6","Кошки, 8 : 6","Ничья, 7 : 7","Кошки, 10 : 4"], correct:1},
     {special:"auction", q:"Сколько в среднем вкладок открыто у нас в браузере?", a:"27 😱 Рекорд — 112 у Даши"},
     {q:"Сколько из нас переставляют будильник больше трёх раз?", a:"6 человек ⏰"},
     {q:"Сколько чашек кофе в день выпивает весь отдел?", a:"38 ☕ Примерно 9 литров"}
   ]},
   { em:"🕵️", name:"Секретные материалы", sub:"тайные таланты", qs:[
     {q:"Кто из нас умеет шевелить ушами?", a:"Ира 👂"},
-    {q:"Как Женя назвала свой фикус?", a:"Геннадий 🌿"},
+    {q:"Как Женя назвала свой фикус?", a:"Геннадий 🌿", options:["Борис","Фикусович","Зелёный","Геннадий"], correct:3},
     {q:"Кто знает наизусть все столицы Африки, но не помнит номер своего паспорта?", a:"Полина 🌍"},
-    {q:"Чего нелогично боится Таня?", a:"Бабочек 🦋 Особенно крупных"},
+    {q:"Чего нелогично боится Таня?", a:"Бабочек 🦋 Особенно крупных", options:["Бабочек","Лифтов","Клоунов","Голубей"], correct:0},
     {q:"Чья это подработка: «ростовая кукла хот-дога у метро»?", a:"Наташа 🌭"}
   ]},
   { em:"🍝", name:"Кулинарный беспредел", sub:"еда", qs:[
     {q:"Кто ест огурцы с мёдом и считает это нормой?", a:"Юля 🥒🍯"},
     {q:"Какую еду Света терпеть не может, хотя все её обожают?", a:"Пиццу 🍕 Да, так бывает"},
     {q:"Чьё фирменное блюдо: «Наполеон, который ни разу не получился одинаково»?", a:"Аня 🎂"},
-    {q:"Что Маша ест в 2 часа ночи у открытого холодильника?", a:"Холодные пельмени прямо из пачки 🥟"},
+    {q:"Что Маша ест в 2 часа ночи у открытого холодильника?", a:"Холодные пельмени прямо из пачки 🥟", options:["Сгущёнку ложкой","Огурцы с мёдом","Холодные пельмени","Ничего, она спит"], correct:2},
     {q:"Чей провал: «сварила яйца в микроволновке. Микроволновки больше нет»?", a:"Даша 💥"}
   ]}
  ]},
  { id:"r2", tab:"Раунд 2", title:"Жара", prices:[200,400,600,800,1000], themes:[
   { em:"🧊", name:"Чей холодильник?", sub:"фото из анкеты", qs:[
-    {q:"Огурцы, три вида сыра и шампанское «на особый случай» с 2023 года. Чей холодильник?", a:"Ира 🍾", media:{type:"photo", emoji:"🥒🧀🍾", cap:"фото холодильника"}},
+    {q:"Огурцы, три вида сыра и шампанское «на особый случай» с 2023 года. Чей холодильник?", a:"Ира 🍾", media:{type:"photo", emoji:"🥒🧀🍾", cap:"фото холодильника"}, options:["Катя","Ира","Женя","Света"], correct:1},
     {q:"Четыре банки энергетика и шоколадка «на чёрный день». Чей рабочий стол?", a:"Катя ⚡", media:{type:"photo", emoji:"🥫🥫🍫", cap:"фото рабочего места"}},
     {special:"trap", q:"Плюшевый заяц, три зарядки, чек из 2024 года и леденец. Чья сумка?", a:"Лена 🧸", media:{type:"photo", emoji:"🧸🔌🍬", cap:"содержимое сумки"}},
     {q:"Двор, гаражи и кот, который сидит там каждый день. Чьё это окно?", a:"Оля 🐈", media:{type:"photo", emoji:"🌳🏢🐈", cap:"вид из окна"}},
@@ -393,7 +414,7 @@ const DEMO = {
  ]},
  { id:"ny", tab:"🎄 Новогодний", title:"Бонус", prices:[300,600,900,1200,1500], themes:[
   { em:"🎄", name:"Новогодний переполох", sub:"бонусный раунд", qs:[
-    {q:"Кому подарили на Новый год набор ёршиков «с намёком»?", a:"Оле 🎁"},
+    {q:"Кому подарили на Новый год набор ёршиков «с намёком»?", a:"Оле 🎁", options:["Тане","Даше","Юле","Оле"], correct:3},
     {q:"Зайчик из детского сада, 1994 год. Кто прячется в этом костюме?", a:"Ира 🐰", media:{type:"photo", emoji:"🐰❄️", cap:"утренник, 1994"}},
     {special:"miracle"},
     {q:"Чья традиция: «каждое 31 декабря смотрю один и тот же фильм и спорю с героями вслух»?", a:"Таня 🎬"},
@@ -401,7 +422,7 @@ const DEMO = {
   ]},
   { em:"😜", name:"Эмодзи-биография", sub:"угадай по трём эмодзи", qs:[
     {q:"Кто описал себя так?", a:"Полина 🐌☕📚", media:{type:"emoji", text:"🐌☕📚"}},
-    {q:"Чьи это выходные?", a:"Катя 🛌📺🍕", media:{type:"emoji", text:"🛌📺🍕"}},
+    {q:"Чьи это выходные?", a:"Катя 🛌📺🍕", media:{type:"emoji", text:"🛌📺🍕"}, options:["Вика","Катя","Полина","Аня"], correct:1},
     {special:"auction", q:"Чей это 2026 год?", a:"Вика ✈️💍🐶", media:{type:"emoji", text:"✈️💍🐶"}},
     {q:"Кто объяснил так свою работу бабушке?", a:"Лена 📊😵‍💫☎️", media:{type:"emoji", text:"📊😵‍💫☎️"}},
     {q:"Кто отправил этот эмодзи последним?", a:"Юля 🫠", media:{type:"emoji", text:"🫠"}}
@@ -527,6 +548,20 @@ function mediaHTML(m){
   if(m.type==="emoji") return `<div class="emojis">${esc(m.text)}</div>`;
   return "";
 }
+const LETTERS=["A","B","C","D","E","F"];
+const hasOpts=q=>Array.isArray(q&&q.options)&&q.options.length>=2;
+/* o: {correct:number|null, dist:number[]|null, mine:number|null, clickable:bool} */
+function optsHTML(options,o={}){
+  const total=o.dist?o.dist.reduce((s,n)=>s+n,0):0;
+  return `<div class="opts">${options.map((t,k)=>{
+    const known=o.correct!=null, right=known&&k===o.correct, mine=o.mine===k;
+    const cls=["opt", right?"right":"", known&&!right?"dim":"", mine?"mine":"", mine&&known&&!right?"wrong":""].filter(Boolean).join(" ");
+    const bar=o.dist?`<span class="bar" style="width:${total?Math.round(o.dist[k]/total*100):0}%"></span>`:"";
+    const cnt=o.dist?`<span class="cnt">${o.dist[k]}</span>`:"";
+    const inner=`${bar}<span class="let">${LETTERS[k]||k+1}</span><span class="ot">${esc(t)}</span>${cnt}`;
+    return o.clickable?`<button class="${cls}" data-opt="${k}">${inner}</button>`:`<div class="${cls}">${inner}</div>`;
+  }).join("")}</div>`;
+}
 function bindVoice(root){ root.querySelectorAll(".play").forEach(play=>play.onclick=()=>{ const v=play.closest(".voice"); v.classList.toggle("playing"); play.textContent=v.classList.contains("playing")?"❚❚":"▶"; }); }
 function timerHTML(left,total,withPause){
   const off=97.4*(1-Math.max(0,left)/total);
@@ -638,7 +673,10 @@ const Host=(()=>{
          text:Q.stage==="special"?"":(sq.q||""), media:Q.stage==="special"?null:(sq.media||null),
          answer:Q.stage==="answer"?sq.a:null, value:Q.value, price:Q.price, penalty:Q.penalty,
          answerer:Q.answerer, opener:opener!=null?pname(opener):"Выбирающая", openerIdx:opener??null, pick:Q.pick!=null?pname(Q.pick):null,
-         answeredCount:Q.answers.length, bidsCount:Object.keys(Q.bids).length};
+         answeredCount:Q.answers.length, bidsCount:Object.keys(Q.bids).length,
+         options:Q.stage!=="special"&&hasOpts(sq)?sq.options:null,
+         correct:Q.stage==="answer"&&hasOpts(sq)?sq.correct:null,
+         dist:Q.stage==="answer"&&hasOpts(sq)?sq.options.map((_,k)=>Q.answers.filter(a=>a.opt===k).length):null};
     }
     const F=S.final;
     return {
@@ -688,11 +726,14 @@ const Host=(()=>{
       c.player=i; conn.send({type:"joined",idx:i}); renderScores(); push(); return;
     }
     const i=c.player; if(i==null) return;
-    const text=String(d.text??"").slice(0,200).trim();
-    if(d.type==="answer"&&Q&&d.qid===Q.qid&&Q.stage==="question"&&text){
+    let text=String(d.text??"").slice(0,200).trim();
+    if(d.type==="answer"&&Q&&d.qid===Q.qid&&Q.stage==="question"){
       if(Q.answerer!=null&&Q.answerer!==i) return;
       if(Q.answers.some(a=>a.i===i)) return;
-      Q.answers.push({i,text,ms:Date.now()-Q.openedAt,st:null});
+      let opt=null;
+      if(hasOpts(Q.q)){ opt=Number.isInteger(d.opt)&&d.opt>=0&&d.opt<Q.q.options.length?d.opt:null; if(opt==null) return; text=LETTERS[opt]+" · "+Q.q.options[opt]; }
+      if(!text) return;
+      Q.answers.push({i,text,opt,ms:Date.now()-Q.openedAt,st:null});
       conn.send({type:"got",qid:Q.qid}); fx("ping"); refreshQ(); return;
     }
     if(d.type==="bid"&&Q&&d.qid===Q.qid&&Q.stage==="special"&&Q.q.special==="auction"){
@@ -820,8 +861,10 @@ const Host=(()=>{
 
   function feedHTML(){
     if(!Q.answers.length) return `<div class="feed"><p class="lbl">Ответы с телефонов</p><p class="empty">Пока никто не ответил. Ответы из чата Zoom засчитывайте кнопками с именами ниже.</p></div>`;
-    const canJudge=Q.stage==="answer";
-    return `<div class="feed"><p class="lbl">Ответы с телефонов · по порядку</p><ol>${Q.answers.map((a,k)=>`<li class="${a.st==="no"?"no":""}"><span class="n">${k+1}</span><span><span class="who">${esc(pname(a.i))}</span> · <span class="txt">${esc(a.text)}</span></span><span class="ms">+${(a.ms/1000).toFixed(1)} с</span><span class="acts">${canJudge&&a.st!=="no"?`<button class="y" data-yes="${k}" aria-label="Засчитать ${esc(pname(a.i))}">✓</button><button class="x" data-no="${k}" aria-label="Неверно">✕</button>`:""}</span></li>`).join("")}</ol></div>`;
+    const canJudge=Q.stage==="answer", isOpt=hasOpts(Q.q);
+    const firstRight=isOpt?Q.answers.find(a=>a.opt===Q.q.correct):null;
+    const firstBtn=canJudge&&isOpt?(firstRight?`<div class="row first"><button class="btn ok" id="autoFirst">✓ Засчитать первую верную: ${esc(pname(firstRight.i))} · +${fmt(Q.value)}</button></div>`:`<p class="empty first">Правильный вариант не выбрал никто.</p>`):"";
+    return `<div class="feed"><p class="lbl">Ответы с телефонов · по порядку${isOpt?` · верных: ${Q.answers.filter(a=>a.opt===Q.q.correct).length} из ${Q.answers.length}`:""}</p><ol>${Q.answers.map((a,k)=>`<li class="${a.st==="no"?"no":""}${isOpt&&a.opt===Q.q.correct?" yes":""}"><span class="n">${k+1}</span><span><span class="who">${esc(pname(a.i))}</span> · <span class="txt">${esc(a.text)}</span></span><span class="ms">+${(a.ms/1000).toFixed(1)} с</span><span class="acts">${canJudge&&a.st!=="no"?`<button class="y" data-yes="${k}" aria-label="Засчитать ${esc(pname(a.i))}">✓</button><button class="x" data-no="${k}" aria-label="Неверно">✕</button>`:""}</span></li>`).join("")}</ol>${firstBtn}</div>`;
   }
   function bidsHTML(){
     const arr=Object.entries(Q.bids).map(([i,v])=>({i:+i,v})).sort((a,b)=>b.v-a.v);
@@ -846,6 +889,7 @@ const Host=(()=>{
       h+=`<div class="qmeta"><span class="price">${fmt(Q.value)}</span><span>${themeLabel}</span>${sp?`<span>· ${sp.icon} ${sp.name}</span>`:""}${Q.stage==="question"?timerHTML(tLeft,tTotal,tPaused?"Дальше":"Пауза"):""}</div>`;
       if(Q.answerer!=null) h+=`<div class="answerer">Отвечает: <b>${esc(pname(Q.answerer))}</b>${Q.penalty?` · ошибка: −${fmt(Q.penalty)}`:""}</div>`;
       h+=`<p class="qtext">${esc(q.q)}</p>${mediaHTML(q.media)}`;
+      if(hasOpts(q)) h+=optsHTML(q.options,{correct:q.correct, dist:q.options.map((_,k)=>Q.answers.filter(a=>a.opt===k).length)});
       if(Q.stage==="question"){
         h+=`<div class="hostans"><p class="lbl">Ответ · видите только вы</p><p>${esc(q.a)}</p></div>${feedHTML()}<div class="row"><button class="btn gold" id="reveal">Показать ответ всем</button></div>`;
       } else {
@@ -869,6 +913,11 @@ const Host=(()=>{
       Q.pick=i; if(q.special==="auction"&&Q.bids[i]) Q.bet=Q.bids[i]; showQ(false);
     });
     o.querySelectorAll("[data-yes]").forEach(b=>b.onclick=()=>{ const a=Q.answers[+b.dataset.yes]; if(Q.answerer!=null&&a.i===Q.answerer){ o.querySelector("#right")?.click(); return; } award(a.i); });
+    const af=o.querySelector("#autoFirst"); if(af) af.onclick=()=>{
+      const fr=Q.answers.find(a=>a.opt===q.correct); if(!fr) return;
+      if(Q.answerer!=null){ o.querySelector("#right")?.click(); return; }
+      award(fr.i);
+    };
     o.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>{ Q.answers[+b.dataset.no].st="no"; showQ(false); });
     o.querySelectorAll("[data-bid]").forEach(b=>b.onclick=()=>{ Q.pick=+b.dataset.bid; Q.bet=+b.dataset.v; showQ(false); });
     const bi=o.querySelector("#betIn"); if(bi) bi.oninput=()=>{ Q.bet=+bi.value||Q.price; };
@@ -975,8 +1024,8 @@ const Host=(()=>{
     <ul>
       <li>В Zoom вы демонстрируете окно «Экран для показа» со звуком. Пульт не показываете.</li>
       <li>В начале выводите QR-код на экран. Участницы сканируют его телефоном и выбирают своё имя.</li>
-      <li>Когда открыт вопрос, каждая пишет ответ на телефоне. Одна попытка. На пульте ответы выстраиваются по порядку, со временем.</li>
-      <li>После «Показать ответ всем» засчитайте первый правильный ответ кнопкой ✓. Неправильные отметьте ✕ — штрафа нет.</li>
+      <li>Когда открыт вопрос, каждая отвечает на телефоне: пишет ответ или, если у вопроса есть варианты, нажимает A, B, C или D. Одна попытка. На пульте ответы выстраиваются по порядку, со временем.</li>
+      <li>После «Показать ответ всем» на экране видно, сколько человек выбрало каждый вариант. В вопросах с вариантами пульт сам находит первую верную — нажмите «Засчитать первую верную». В свободных ответах засчитайте первый правильный кнопкой ✓, неправильные отметьте ✕ — штрафа нет.</li>
       <li>Кто ответила правильно, та выбирает следующую клетку.</li>
       <li>Если у кого-то не работает телефон, она пишет в чат Zoom, а вы засчитываете кнопкой с её именем.</li>
     </ul>
@@ -1069,6 +1118,7 @@ const Screen=(()=>{
     let h=`<div class="stage-full"><div class="qmeta"><span class="price">${fmt(s.value)}</span><span>${themeLabel}</span>${sp?`<span>· ${sp.icon} ${sp.name}</span>`:""}</div>`;
     if(ans) h+=`<div class="answerer">Отвечает: <b>${esc(ans)}</b></div>`;
     h+=`<p class="qtext">${esc(s.text)}</p>${mediaHTML(s.media)}`;
+    if(s.options) h+=optsHTML(s.options,{correct:s.correct, dist:s.dist});
     if(s.stage==="question") h+=timerHTML(VM.timer.left,VM.timer.total||30,false)+(ans?"":`<p class="sent">Ответов с телефонов: ${s.answeredCount}</p>`);
     else h+=`<p class="atext">${esc(s.answer)}</p>`;
     return h+`</div>`;
@@ -1159,6 +1209,12 @@ const Phone=(()=>{
     root.querySelectorAll("[data-name]").forEach(b=>b.onclick=()=>{ lset(MEKEY(),b.dataset.name); sendHost({type:"join",name:b.dataset.name}); });
     const ans=root.querySelector("#ans"); if(ans){ if(draft&&!newQ) ans.value=draft; }
     const form=root.querySelector("form"); if(form) form.onsubmit=e=>{ e.preventDefault(); submit(form); };
+    root.querySelectorAll("button[data-opt]").forEach(b=>b.onclick=()=>{
+      const q=VM&&VM.q; if(!q||sent[q.qid]) return;
+      const k=+b.dataset.opt;
+      if(sendHost({type:"answer",qid:q.qid,opt:k})){ sent[q.qid]="pending:"+LETTERS[k]+" · "+q.options[k]; sent["opt:"+q.qid]=k; saveSent(); render(); }
+      else setStatus("Не отправилось — нет связи. Напишите ответ в чат Zoom.",true);
+    });
   }
   function submit(form){
     const kind=form.dataset.kind, qid=form.dataset.qid, inp=form.querySelector("input");
@@ -1207,13 +1263,22 @@ const Phone=(()=>{
       return `<div class="ph-card" style="text-align:center"><div class="big-em">${sp.icon}</div><h2>${sp.name}</h2><p class="muted">${esc(txt)}</p>${q.pick?`<p>Вопрос получает: <b>${esc(q.pick)}</b></p>`:""}</div>`;
     }
     const head=`<div class="qmeta"><span class="price">${fmt(q.value)}</span><span>${esc(q.em)} ${esc(q.special==="cat"?q.catTheme:q.theme)}</span></div><p class="q">${esc(q.text)}</p>`;
+    const mineOpt=typeof sent["opt:"+q.qid]==="number"?sent["opt:"+q.qid]:null;
     if(q.stage==="answer"){
       const s=sent[q.qid];
+      if(q.options){
+        const verdict=mineOpt==null?"":mineOpt===q.correct?`<div class="ok-badge">🎉 Вы ответили верно!</div>`:`<p class="muted">Ваш вариант: ${LETTERS[mineOpt]} — мимо 🙈</p>`;
+        return `<div class="ph-card">${head}${optsHTML(q.options,{correct:q.correct,dist:q.dist,mine:mineOpt})}${verdict}</div>`;
+      }
       return `<div class="ph-card">${head}<p class="lbl">Правильный ответ</p><h2 style="color:var(--mint)">${esc(q.answer)}</h2>${s&&typeof s==="string"?`<p class="muted">Ваш ответ: «${esc(s.replace(/^pending:/,""))}»</p>`:""}</div>`;
     }
     if(q.answerer!=null&&q.answerer!==me){
       const nm=V.players[q.answerer]?.name||"";
       return `<div class="ph-card">${head}<p class="muted">Отвечает только <b>${esc(nm)}</b>. Подсказывать нельзя 🤫</p></div>`;
+    }
+    if(q.options){
+      const done=!!sent[q.qid];
+      return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${done?optsHTML(q.options,{mine:mineOpt})+`<div class="ok-badge">✓ Ответ отправлен</div>`:optsHTML(q.options,{clickable:true})+`<p class="muted" style="font-size:13px">Одна попытка. Кто первой выберет верный вариант, получит баллы.</p>`}</div>`;
     }
     return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${sentBadge(q.qid,"Ответ отправлен")||`<form data-kind="answer" data-qid="${esc(q.qid)}"><input id="ans" type="text" maxlength="200" placeholder="Ваш ответ" aria-label="Ответ" autocomplete="off" enterkeyhint="send"><div style="height:10px"></div><button class="btn gold">Отправить</button></form><p class="muted" style="font-size:13px">Одна попытка. Кто первой ответит правильно, получит баллы.</p>`}</div>`;
   }
