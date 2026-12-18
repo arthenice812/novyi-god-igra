@@ -319,6 +319,19 @@ textarea{width:100%;min-height:300px;background:var(--deep);border:1px solid var
   padding-block:max(52px,env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-bottom,0px));
   padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));overflow:auto}
 .stage-full .qtext{font-size:clamp(26px,4.2vw,64px);max-width:22ch;text-shadow:0 3px 0 #7d1119}
+/* Вопрос с фото: две колонки, всё в один экран */
+.stage-full.has-pic{flex-direction:row;align-items:center;justify-content:center;gap:clamp(18px,3vw,56px);text-align:left;overflow:hidden}
+.stage-full.has-pic .sf-pic{flex:1.25 1 0;min-width:0;height:100%;display:flex;align-items:center;justify-content:center}
+.stage-full.has-pic .media{width:100%;height:100%;align-items:center}
+.stage-full.has-pic .media img{max-width:100%;max-height:calc(100vh - 150px);width:auto;height:auto;object-fit:contain;border-width:12px 12px 40px}
+.stage-full.has-pic .sf-side{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:clamp(12px,2.2vh,24px)}
+.stage-full.has-pic .qmeta{justify-content:flex-start}
+.stage-full.has-pic .qtext{font-size:clamp(24px,3vw,52px);max-width:none}
+.stage-full.has-pic .opts{grid-template-columns:minmax(0,1fr);width:100%;gap:8px}
+.stage-full.has-pic .opt{padding:10px 14px}
+.stage-full.has-pic .atext{font-size:clamp(20px,2.2vw,38px);max-width:none;text-align:left}
+.stage-full.has-pic .timer{margin-left:0}
+@media (max-aspect-ratio:1/1){.stage-full.has-pic{flex-direction:column;text-align:center}.stage-full.has-pic .sf-pic{height:auto}.stage-full.has-pic .media img{max-height:42vh}.stage-full.has-pic .sf-side{align-items:center}}
 .stage-full.enter{animation:cardIn .7s cubic-bezier(.2,1.2,.4,1)}
 @keyframes cardIn{0%{transform:perspective(1200px) rotateY(-95deg) scale(.35);opacity:0}55%{transform:perspective(1200px) rotateY(10deg) scale(1.03);opacity:1}100%{transform:none}}
 .stage-full .media img{border:10px solid #fff;border-bottom-width:34px;border-radius:4px;transform:rotate(-2deg);animation:photoIn .8s .25s cubic-bezier(.2,1.4,.4,1) both}
@@ -1313,13 +1326,17 @@ const Screen=(()=>{
       return `<div class="stage-full"><div class="special"><div class="big">${sp.icon}</div><h2>${sp.name}</h2><p>${esc(sp.text(s.opener))}</p>${extra}</div></div>`;
     }
     const themeLabel=s.special==="cat"?`${esc(s.em)} <b style="color:var(--tangerine)">${esc(s.catTheme)}</b>`:`${esc(s.em)} ${esc(s.theme)}`;
-    let h=`<div class="stage-full"><div class="qmeta"><span class="price">${fmt(s.value)}</span><span>${themeLabel}</span>${sp?`<span>· ${sp.icon} ${sp.name}</span>`:""}</div>`;
-    if(ans) h+=`<div class="answerer">Отвечает: <b>${esc(ans)}</b></div>`;
-    h+=`<p class="qtext">${esc(s.text)}</p>${mediaHTML(s.media)}`;
-    if(s.options) h+=optsHTML(s.options,{correct:s.correct, dist:s.dist});
-    if(s.stage==="question") h+=timerHTML(VM.timer.left,VM.timer.total||30,false)+(ans?"":`<p class="sent">Ответов с телефонов: ${s.answeredCount}</p>`);
-    else h+=`<p class="atext">${esc(s.answer)}</p>`;
-    return h+`</div>`;
+    // С фото: фото слева на всю высоту, вопрос и варианты справа — чтобы всё влезало в один экран Zoom.
+    const pic=s.media&&s.media.type==="photo";
+    let side=`<div class="qmeta"><span class="price">${fmt(s.value)}</span><span>${themeLabel}</span>${sp?`<span>· ${sp.icon} ${sp.name}</span>`:""}</div>`;
+    if(ans) side+=`<div class="answerer">Отвечает: <b>${esc(ans)}</b></div>`;
+    side+=`<p class="qtext">${esc(s.text)}</p>`;
+    if(!pic) side+=mediaHTML(s.media);
+    if(s.options) side+=optsHTML(s.options,{correct:s.correct, dist:s.dist});
+    if(s.stage==="question") side+=timerHTML(VM.timer.left,VM.timer.total||30,false)+(ans?"":`<p class="sent">Ответов с телефонов: ${s.answeredCount}</p>`);
+    else side+=`<p class="atext">${esc(s.answer)}</p>`;
+    if(pic) return `<div class="stage-full has-pic"><div class="sf-pic">${mediaHTML(s.media)}</div><div class="sf-side">${side}</div></div>`;
+    return `<div class="stage-full">${side}</div>`;
   }
   function finalHTML(){
     const F=VM.final, st=F.step;
