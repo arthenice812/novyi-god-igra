@@ -274,7 +274,10 @@ textarea{width:100%;min-height:300px;background:var(--deep);border:1px solid var
 .noms{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .noms div{background:var(--cell);border-radius:12px;padding:12px 14px}
 .noms b{display:block}
-.noms span{color:var(--muted);font-size:14px}
+.noms span{color:var(--muted);font-size:14px;display:block}
+.noms .who{display:block;margin-top:8px;font-family:var(--display);font-size:clamp(16px,1.6vw,22px);color:var(--gold)}
+.noms .auto{color:var(--muted);font-size:12px}
+.noms select{margin-top:8px;width:100%;background:var(--deep);color:var(--snow);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:500 15px var(--body)}
 
 .landing{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:24px;padding-block:6vh 40px}
 .landing .hero h1{font-family:var(--display);font-weight:900;font-size:clamp(40px,8vw,88px);margin:0;line-height:1;letter-spacing:-.02em}
@@ -707,17 +710,22 @@ function boardHTML(b, clickable){
   });
   return h+`</div>`;
 }
-function podiumHTML(top){
+/* Номинации на итогах. Все считаются сами по ходу игры (S.stats), вручную ничего выбирать не надо.
+   По возможности одна номинация — одному человеку, чтобы наград досталось побольше людям. */
+const NOMS=[
+  {id:"fast",  em:"⚡", t:"Самая быстрая",     d:"чаще всех отвечала первой",            stat:"first"},
+  {id:"sniper",em:"🎯", t:"Снайпер",           d:"больше всех верных ответов",           stat:"right"},
+  {id:"streak",em:"🔥", t:"Горячая серия",     d:"больше всех верных ответов подряд",     stat:"streak"},
+  {id:"photo", em:"📸", t:"Глаз-алмаз",        d:"больше всех узнала коллег по фото",      stat:"photo"},
+  {id:"risk",  em:"🎰", t:"Азартная",          d:"самая смелая ставка игры",             stat:"bet"},
+  {id:"calm",  em:"🧘", t:"Самая вдумчивая",   d:"думала дольше всех — и ответила верно", stat:"slow"}
+];
+// noms: [{id,em,t,d,who}] — who: имя(ена) или ""; host=true — показываем и пустые («пока никто»)
+function podiumHTML(top, noms, host){
   const slot=(p,cls,place)=>p?`<div class="pod ${cls}"><span class="nm">${esc(p.name)}</span><span class="pts">${fmt(p.score)}</span><div class="block">${place}</div></div>`:"";
-  return `<div class="podium">${slot(top[1],"p2",2)}${slot(top[0],"p1",1)}${slot(top[2],"p3",3)}</div>
-    <div class="noms">
-      <div><b>👑 Королева детсада</b><span>самое неузнаваемое детское фото</span></div>
-      <div><b>🕵️ Главная загадка отдела</b><span>её угадывали дольше всех</span></div>
-      <div><b>💀 Мисс Позор района</b><span>за самый смешной фейл</span></div>
-      <div><b>🎨 Народная художница</b><span>самый узнаваемый кот</span></div>
-      <div><b>🍊 Мандариновая чемпионка</b><span>за рекорд по мандаринам</span></div>
-      <div><b>🔮 Ясновидящая</b><span>угадала больше всех «кто это?»</span></div>
-    </div>`;
+  const list=(noms||[]).filter(n=>host||n.who);
+  const card=n=>`<div><b>${n.em} ${esc(n.t)}</b><span>${esc(n.d)}</span><strong class="who">${n.who?esc(n.who):"пока никто"}</strong></div>`;
+  return `<div class="podium">${slot(top[1],"p2",2)}${slot(top[0],"p1",1)}${slot(top[2],"p3",3)}</div>${list.length?`<div class="noms">${list.map(card).join("")}</div>`:""}`;
 }
 function qrInto(el, text){
   if(!el) return;
@@ -767,10 +775,10 @@ const Host=(()=>{
   let S, GAME, Q=null, timerId=null, tLeft=0, tTotal=30, tPaused=false, screenSeen=0;
   let peerState="off";
   const conns=new Map(); // id телефона -> {conn, player, seen}
-  const fresh=()=>({players:GAME.players.map(n=>({name:n,score:0})), used:{}, chooser:null, round:GAME.rounds[0].id, sound:true, final:{step:0,bets:{},correct:{},answers:{}}, done:false, podium:false, showQR:false});
+  const fresh=()=>({players:GAME.players.map(n=>({name:n,score:0})), used:{}, chooser:null, round:GAME.rounds[0].id, sound:true, final:{step:0,bets:{},correct:{},answers:{}}, done:false, podium:false, showQR:false, stats:{first:{},right:{}}, noms:{}});
   function loadGame(){ try{ const g=JSON.parse(lget(QKEY)); if(validGame(g)) return g; }catch(e){} return DEMO; }
   function validGame(g){ return g&&Array.isArray(g.rounds)&&g.rounds.length&&g.rounds.every(r=>r.id&&Array.isArray(r.prices)&&Array.isArray(r.themes)&&r.themes.every(t=>Array.isArray(t.qs)&&t.qs.length===r.prices.length))&&g.final&&g.final.q; }
-  function load(){ try{ const s=JSON.parse(lget(KEY)); if(s&&s.players){ s.final=Object.assign({step:0,bets:{},correct:{},answers:{}},s.final||{}); return s; } }catch(e){} return null; }
+  function load(){ try{ const s=JSON.parse(lget(KEY)); if(s&&s.players){ s.final=Object.assign({step:0,bets:{},correct:{},answers:{}},s.final||{}); s.stats=Object.assign({first:{},right:{}},s.stats||{}); s.noms=s.noms||{}; return s; } }catch(e){} return null; }
   function save(){ lset(KEY,JSON.stringify(S)); }
   const roundById=id=>GAME.rounds.find(r=>r.id===id);
   const screenAlive=()=>Date.now()-screenSeen<5000;
@@ -801,9 +809,33 @@ const Host=(()=>{
       q, timer:{left:tLeft,total:tTotal},
       final:S.round==="final"? {step:F.step, theme:GAME.final.theme, q:F.step>=1?GAME.final.q:null, a:F.step>=2?GAME.final.a:null, betsIn:Object.keys(F.bets).length, answersIn:Object.keys(F.answers).length} : null,
       podium:S.podium? S.players.map(p=>({name:p.name,score:p.score})).sort((a,b)=>b.score-a.score).slice(0,3) : null,
+      noms:S.podium? nomList() : null,
       sound:S.sound, peerId:peerState==="on"&&room?room+"~"+roomKey():null, showQR:S.showQR
     };
   }
+  function nomList(){
+    const got=new Set();
+    return NOMS.map(n=>{
+      const c=S.stats[n.stat]||{};
+      const cand=Object.keys(c).map(Number).filter(i=>S.players[i]&&c[i]>0).sort((a,b)=>c[b]-c[a]);
+      let who="";
+      if(cand.length){
+        const fresh=cand.filter(i=>!got.has(i)), pool=fresh.length?fresh:cand, best=c[pool[0]];
+        const win=pool.filter(i=>c[i]===best);
+        win.forEach(i=>got.add(i)); who=win.map(pname).join(", ");
+      }
+      return {id:n.id, em:n.em, t:n.t, d:n.d, who};
+    });
+  }
+  const bump=(kind,i)=>{ const c=S.stats[kind]; c[i]=(c[i]||0)+1; };
+  // Серия: у верно ответивших +1, у ответивших неверно — обнуляется. Кто не отвечал — серия не меняется.
+  function streakUpdate(rightIdx){
+    if(!Q) return;
+    const cur=S.stats.cur=S.stats.cur||{}, ok=new Set(rightIdx);
+    Q.answers.forEach(a=>{ if(!ok.has(a.i)) cur[a.i]=0; });
+    ok.forEach(i=>{ cur[i]=(cur[i]||0)+1; keepMax("streak",i,cur[i]); });
+  }
+  const keepMax=(kind,i,v)=>{ S.stats[kind]=S.stats[kind]||{}; const c=S.stats[kind]; if(v>(c[i]||0)) c[i]=v; };
   function push(){ const vm=view(); send({type:"state", vm}); phonesState(); }
   function fx(name,conf){
     send({type:"fx",name,conf:conf||0});
@@ -875,8 +907,7 @@ const Host=(()=>{
       let opt=null;
       if(hasOpts(Q.q)){ opt=Number.isInteger(d.opt)&&d.opt>=0&&d.opt<Q.q.options.length?d.opt:null; if(opt==null) return; text=LETTERS[opt]+" · "+Q.q.options[opt]; }
       if(!text) return;
-      Q.answers.push({i,text,opt,ms:Date.now()-Q.openedAt,st:null});
-      conn.send({type:"got",qid:Q.qid}); fx("ping"); refreshQ(); return;
+      Q.answers.push({i,text,opt,ms:Date.now()-Q.openedAt,st:null});      conn.send({type:"got",qid:Q.qid}); fx("ping"); refreshQ(); return;
     }
     if(d.type==="bid"&&Q&&d.qid===Q.qid&&Q.stage==="special"&&Q.q.special==="auction"){
       const max=Math.max(Q.price,S.players[i].score);
@@ -1030,7 +1061,7 @@ const Host=(()=>{
     if(Q.stage==="special"){
       h+=`<div class="special"><div class="big">${sp.icon}</div><h2>${sp.name}</h2><p>${esc(sp.text(pname(S.chooser)))}</p>`;
       if(q.special==="cat") h+=`<p class="lbl">Кому дарим? Новая тема: «${esc(q.catTheme)}»</p>${chips(Q.pick)}<div class="row" style="justify-content:center"><button class="btn gold" id="go" ${Q.pick==null?"disabled":""}>Открыть вопрос</button></div>`;
-      else if(q.special==="auction") h+=`${bidsHTML()}<p class="lbl">Победитель торгов</p>${chips(Q.pick)}<div class="bet"><label for="betIn">Ставка</label><input id="betIn" type="number" step="100" min="${Q.price}" value="${Q.bet}"><button class="btn gold" id="go" ${Q.pick==null?"disabled":""}>Открыть вопрос</button></div>`;
+      else if(q.special==="auction") h+=`${bidsHTML()}<p class="lbl">Победитель торгов</p>${chips(Q.pick)}<div class="bet"><label for="betIn">Ставка</label><input id="betIn" type="number" step="1" min="${Q.price}" value="${Q.bet}"><button class="btn gold" id="go" ${Q.pick==null?"disabled":""}>Открыть вопрос</button></div>`;
       else if(q.special==="trap") h+=`${needOpener?`<p class="lbl">Кто открыла клетку?</p>${chips(Q.pick)}`:""}<div class="row" style="justify-content:center"><button class="btn gold" id="go" ${(needOpener&&Q.pick==null)?"disabled":""}>Открыть вопрос</button></div>`;
       else if(q.special==="miracle") h+=`${needOpener?`<p class="lbl">Кто открыла клетку?</p>${chips(Q.pick)}`:""}<div class="row" style="justify-content:center"><button class="btn tang" id="gift" ${(needOpener&&Q.pick==null)?"disabled":""}>🎁 Начислить ${fmt(Q.price)}</button></div>`;
       h+=`</div>`;
@@ -1052,7 +1083,7 @@ const Host=(()=>{
     const m=o.querySelector(".modal"); if(m&&!animate) m.scrollTop=scrollTop;
     push();
   }
-  function award(i){ S.chooser=i; addScore(i,Q.value); fx("correct",160); closeQ(true); }
+  function award(i){ S.chooser=i; bump("first",i); bump("right",i); addScore(i,Q.value); fx("correct",160); closeQ(true); }
   // Все верные получают баллы: самая быстрая — полную цену и выбирает дальше, остальные — половину.
   const halfOf=v=>Math.max(50,Math.round(v/2/50)*50);
   function winners(){
@@ -1067,7 +1098,9 @@ const Host=(()=>{
   function awardAll(){
     const w=winners(); if(!w.length) return;
     const half=halfOf(Q.value);
-    w.forEach((a,k)=>addScore(a.i,k===0?Q.value:half));
+    w.forEach((a,k)=>{ bump("right",a.i); keepMax("slow",a.i,a.ms); addScore(a.i,k===0?Q.value:half); }); bump("first",w[0].i);
+    if(Q.q.media&&Q.q.media.type==="photo"){ S.stats.photo=S.stats.photo||{}; w.forEach(a=>bump("photo",a.i)); }
+    streakUpdate(w.map(a=>a.i));
     S.chooser=w[0].i; fx("correct",Math.min(400,160+w.length*20)); closeQ(true);
   }
   function bind(o){
@@ -1085,15 +1118,15 @@ const Host=(()=>{
     const bi=o.querySelector("#betIn"); if(bi) bi.oninput=()=>{ Q.bet=+bi.value||Q.price; };
     const go=o.querySelector("#go"); if(go) go.onclick=()=>{
       if(q.special==="cat"){ Q.answerer=Q.pick; Q.penalty=0; }
-      if(q.special==="auction"){ const b=Math.max(Q.price,Q.bet||Q.price); Q.value=b; Q.penalty=b; Q.answerer=Q.pick; }
+      if(q.special==="auction"){ const b=Math.max(Q.price,Q.bet||Q.price); Q.value=b; Q.penalty=b; Q.answerer=Q.pick; keepMax("bet",Q.pick,b); }
       if(q.special==="trap"){ Q.answerer=S.chooser!=null?S.chooser:Q.pick; }
       Q.stage="question"; Q.openedAt=Date.now(); fx("open"); startTimer(30); showQ(true);
     };
     const gift=o.querySelector("#gift"); if(gift) gift.onclick=()=>{ const who=S.chooser!=null?S.chooser:Q.pick; addScore(who,Q.price); fx("fanfare",260); closeQ(true); };
     const rv=o.querySelector("#reveal"); if(rv) rv.onclick=()=>{ stopTimer(); Q.stage="answer"; fx("reveal"); showQ(true); };
-    const right=o.querySelector("#right"); if(right) right.onclick=()=>{ S.chooser=Q.answerer; addScore(Q.answerer,Q.value); fx("correct",160); closeQ(true); };
+    const right=o.querySelector("#right"); if(right) right.onclick=()=>{ S.chooser=Q.answerer; bump("right",Q.answerer); addScore(Q.answerer,Q.value); fx("correct",160); closeQ(true); };
     const wr=o.querySelector("#wrongB"); if(wr) wr.onclick=()=>{ if(Q.penalty) addScore(Q.answerer,-Q.penalty); fx("wrong"); closeQ(true); };
-    const nb=o.querySelector("#nobody"); if(nb) nb.onclick=()=>{ fx("wrong"); closeQ(true); };
+    const nb=o.querySelector("#nobody"); if(nb) nb.onclick=()=>{ streakUpdate([]); fx("wrong"); closeQ(true); };
     const tp=o.querySelector("#tpause"); if(tp) tp.onclick=()=>{ tPaused=!tPaused; tp.textContent=tPaused?"Дальше":"Пауза"; };
   }
 
@@ -1120,7 +1153,7 @@ const Host=(()=>{
     if(F.step===0){
       h+=`<p>Играют все, у кого больше нуля. Ставки приходят с телефонов автоматически, а ставку из личных сообщений Zoom можно вписать руками. Ставки видите только вы.</p>
       <div class="tablewrap"><table class="ftable"><thead><tr><th>Игрок</th><th>Счёт</th><th>Ставка</th></tr></thead><tbody>`+
-      (elig.length?elig.map(p=>`<tr><td>${esc(p.name)}</td><td class="num">${fmt(p.score)}</td><td><input type="number" min="0" max="${p.score}" step="100" data-bet="${p.i}" value="${F.bets[p.i]??""}" placeholder="—" aria-label="Ставка ${esc(p.name)}"></td></tr>`).join(""):`<tr><td colspan="3">Пока ни у кого нет баллов — сыграйте раунды или поправьте счёт справа.</td></tr>`)+
+      (elig.length?elig.map(p=>`<tr><td>${esc(p.name)}</td><td class="num">${fmt(p.score)}</td><td><input type="number" min="0" max="${p.score}" step="1" data-bet="${p.i}" value="${F.bets[p.i]??""}" placeholder="—" aria-label="Ставка ${esc(p.name)}"></td></tr>`).join(""):`<tr><td colspan="3">Пока ни у кого нет баллов — сыграйте раунды или поправьте счёт справа.</td></tr>`)+
       `</tbody></table></div><div class="row"><button class="btn gold" id="fNext">Ставки приняты → показать вопрос</button><span class="demo-note">Ставок: ${Object.keys(F.bets).length} из ${elig.length}</span></div>`;
     } else if(F.step===1){
       h+=`<div class="row" style="justify-content:space-between"><p class="qtext" style="flex:1;min-width:240px;font-size:clamp(20px,2.4vw,30px)">${esc(GAME.final.q)}</p>${timerHTML(tLeft,tTotal,tPaused?"Дальше":"Пауза")}</div>
@@ -1142,7 +1175,7 @@ const Host=(()=>{
     const nx=$("#fNext"); if(nx) nx.onclick=()=>{
       if(F.step===0){ F.step=1; fx("special"); startTimer(60); update(); return; }
       if(F.step===1){ stopTimer(); F.step=2; fx("reveal"); update(); return; }
-      elig.forEach(p=>{ const b=F.bets[p.i]||0; S.players[p.i].score+=F.correct[p.i]?b:-b; });
+      elig.forEach(p=>{ const b=F.bets[p.i]||0; S.players[p.i].score+=F.correct[p.i]?b:-b; keepMax("bet",p.i,b); });
       S.done=true; showPodium();
     };
     const bk=$("#fBack"); if(bk) bk.onclick=()=>{ stopTimer(); F.step--; update(); };
@@ -1151,7 +1184,9 @@ const Host=(()=>{
   function showPodium(){
     S.podium=true; update();
     const top=S.players.map(p=>({...p})).sort((a,b)=>b.score-a.score).slice(0,3);
-    infoModal(`<h2>Итоги игры 🏆</h2>${podiumHTML(top)}<p class="demo-note">Итоги сейчас на экране и на телефонах. Закройте это окно, чтобы убрать их.</p>`, o=>{ o.querySelector(".close").onclick=closeInfo; });
+    infoModal(`<h2>Итоги игры 🏆</h2>${podiumHTML(top,nomList(),true)}<p class="demo-note">Итоги сейчас на экране и на телефонах. Номинации пульт посчитал сам по ходу игры — ничего выбирать не нужно, просто зачитайте их. Номинации, которые никому не достались, на экране не видны. Закройте это окно, чтобы убрать итоги.</p>`, o=>{
+      o.querySelector(".close").onclick=closeInfo;
+    });
     fx("fanfare",400);
   }
 
@@ -1256,10 +1291,10 @@ const Screen=(()=>{
     if(VM.peerId) qrInto($("#qrSmall"),phoneLink(VM.peerId));
     const o=$("#overlay");
     const q=VM.q;
-    const key=JSON.stringify([q&&[q.qid,q.stage,q.answerer,q.pick,q.value,q.answeredCount,q.bidsCount],VM.podium&&1,VM.showQR&&[VM.peerId,VM.online]]);
+    const key=JSON.stringify([q&&[q.qid,q.stage,q.answerer,q.pick,q.value,q.answeredCount,q.bidsCount],VM.podium&&[1,VM.noms],VM.showQR&&[VM.peerId,VM.online]]);
     if(key===lastKey) return;
     lastKey=key;
-    if(VM.podium){ o.hidden=false; o.innerHTML=`<div class="stage-full"><h2 class="qtext">Итоги игры 🏆</h2><div style="width:min(1000px,100%);display:flex;flex-direction:column;gap:20px">${podiumHTML(VM.podium)}</div></div>`; }
+    if(VM.podium){ o.hidden=false; o.innerHTML=`<div class="stage-full"><h2 class="qtext">Итоги игры 🏆</h2><div style="width:min(1000px,100%);display:flex;flex-direction:column;gap:20px">${podiumHTML(VM.podium,VM.noms)}</div></div>`; }
     else if(q){ o.hidden=false; const fresh=String(q.qid)!==lastStage; lastStage=String(q.qid); o.innerHTML=stageHTML(); if(fresh) o.firstElementChild?.classList.add("enter"); bindVoice(o); }
     else if(VM.showQR&&VM.peerId){
       o.hidden=false;
@@ -1392,6 +1427,7 @@ const Phone=(()=>{
     root.querySelectorAll("[data-name]").forEach(b=>b.onclick=()=>{ lset(MEKEY(),b.dataset.name); sendHost({type:"join",name:b.dataset.name}); });
     const ans=root.querySelector("#ans"); if(ans){ if(draft&&!newQ) ans.value=draft; }
     const form=root.querySelector("form"); if(form) form.onsubmit=e=>{ e.preventDefault(); submit(form); };
+    const allin=root.querySelector("[data-allin]"); if(allin&&form) allin.onclick=()=>{ form.querySelector("input").value=allin.dataset.allin; submit(form); };
     root.querySelectorAll("button[data-opt]").forEach(b=>b.onclick=()=>{
       const q=VM&&VM.q; if(!q||sent[q.qid]) return;
       const k=+b.dataset.opt;
@@ -1421,7 +1457,7 @@ const Phone=(()=>{
       const F=V.final;
       if(F.step===0){
         if(myScore<=0) return `<div class="ph-card"><div class="big-em">🍿</div><h2>Финал: ${esc(F.theme)}</h2><p class="muted">В финале играют те, у кого больше нуля. Болеем за остальных!</p></div>`;
-        return `<div class="ph-card"><p class="lbl">Финал · ${esc(F.theme)}</p><h2>Ваша ставка</h2><p class="muted">От 0 до ${fmt(myScore)}. Угадаете — прибавится, нет — вычтется.</p>${sentBadge("fbet","Ставка принята")||`<form data-kind="fbet" data-qid="fbet"><input id="ans" type="number" inputmode="numeric" min="0" max="${myScore}" step="100" placeholder="Например, ${Math.min(myScore,500)}" aria-label="Ставка"><div style="height:10px"></div><button class="btn gold">Поставить</button></form>`}</div>`;
+        return `<div class="ph-card"><p class="lbl">Финал · ${esc(F.theme)}</p><h2>Ваша ставка</h2><p class="muted">От 0 до ${fmt(myScore)}. Угадаете — прибавится, нет — вычтется.</p>${sentBadge("fbet","Ставка принята")||`<form data-kind="fbet" data-qid="fbet"><input id="ans" type="number" inputmode="numeric" min="0" max="${myScore}" step="1" placeholder="Например, ${Math.round(myScore/2)}" aria-label="Ставка"><div style="height:10px"></div><button class="btn gold">Поставить</button><div style="height:10px"></div><button type="button" class="btn tang" data-allin="${myScore}">🔥 Всё — ${fmt(myScore)}</button></form>`}</div>`;
       }
       if(F.step===1){
         if(myScore<=0&&!sent.fbet) return `<div class="ph-card"><div class="big-em">🍿</div><h2>${esc(F.q)}</h2><p class="muted">Угадывайте про себя, болеем!</p></div>`;
@@ -1438,7 +1474,7 @@ const Phone=(()=>{
     if(q.stage==="special"){
       if(q.special==="auction"){
         const max=Math.max(q.price,myScore);
-        return `<div class="ph-card"><div class="big-em">🔨</div><h2>Аукцион!</h2><p class="muted">Ставка от ${fmt(q.price)} до ${fmt(max)}. Отвечает та, у кого больше.</p>${q.pick?`<p>Торги выиграла: <b>${esc(q.pick)}</b></p>`:(sentBadge(q.qid,"Ставка принята")||`<form data-kind="bid" data-qid="${esc(q.qid)}"><input id="ans" type="number" inputmode="numeric" min="${q.price}" max="${max}" step="100" placeholder="${q.price}" aria-label="Ставка"><div style="height:10px"></div><button class="btn gold">Поставить</button></form>`)}</div>`;
+        return `<div class="ph-card"><div class="big-em">🔨</div><h2>Аукцион!</h2><p class="muted">Ставка от ${fmt(q.price)} до ${fmt(max)}. Отвечает та, у кого больше.</p>${q.pick?`<p>Торги выиграла: <b>${esc(q.pick)}</b></p>`:(sentBadge(q.qid,"Ставка принята")||`<form data-kind="bid" data-qid="${esc(q.qid)}"><input id="ans" type="number" inputmode="numeric" min="${q.price}" max="${max}" step="1" placeholder="${q.price}" aria-label="Ставка"><div style="height:10px"></div><button class="btn gold">Поставить</button>${max>q.price?`<div style="height:10px"></div><button type="button" class="btn tang" data-allin="${max}">🔥 Всё — ${fmt(max)}</button>`:""}</form>`)}</div>`;
       }
       const iAmOpener=q.openerIdx===me;
       let txt=sp.text(iAmOpener?"Вы":q.opener);
@@ -1461,9 +1497,9 @@ const Phone=(()=>{
     }
     if(q.options){
       const done=!!sent[q.qid];
-      return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${done?optsHTML(q.options,{mine:mineOpt})+`<div class="ok-badge">✓ Ответ отправлен</div>`:optsHTML(q.options,{clickable:true})+`<p class="muted" style="font-size:13px">Одна попытка. Кто первой выберет верный вариант, получит баллы.</p>`}</div>`;
+      return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${done?optsHTML(q.options,{mine:mineOpt})+`<div class="ok-badge">✓ Ответ отправлен</div>`:optsHTML(q.options,{clickable:true})+`<p class="muted" style="font-size:13px">Одна попытка. Баллы получат все, кто ответит верно, а самая быстрая — вдвое больше и выберет следующий вопрос.</p>`}</div>`;
     }
-    return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${sentBadge(q.qid,"Ответ отправлен")||`<form data-kind="answer" data-qid="${esc(q.qid)}"><input id="ans" type="text" maxlength="200" placeholder="Ваш ответ" aria-label="Ответ" autocomplete="off" enterkeyhint="send"><div style="height:10px"></div><button class="btn gold">Отправить</button></form><p class="muted" style="font-size:13px">Одна попытка. Кто первой ответит правильно, получит баллы.</p>`}</div>`;
+    return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${sentBadge(q.qid,"Ответ отправлен")||`<form data-kind="answer" data-qid="${esc(q.qid)}"><input id="ans" type="text" maxlength="200" placeholder="Ваш ответ" aria-label="Ответ" autocomplete="off" enterkeyhint="send"><div style="height:10px"></div><button class="btn gold">Отправить</button></form><p class="muted" style="font-size:13px">Одна попытка. Баллы получат все, кто ответит верно, а самая быстрая — вдвое больше и выберет следующий вопрос.</p>`}</div>`;
   }
   return {start};
 })();
