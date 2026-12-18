@@ -627,7 +627,7 @@ const Crypt=(()=>{
 /* Маленький MQTT 3.1.1-клиент поверх WebSocket: connect, subscribe, publish (QoS 0), ping, переподключение. */
 function Relay(url,o){
   const te=new TextEncoder(), td=new TextDecoder();
-  let ws=null, buf=new Uint8Array(0), up=false, closed=false, ping=null, retry=null, cto=null, pid=1;
+  let ws=null, buf=new Uint8Array(0), up=false, closed=false, ping=null, retry=null, cto=null, pid=1, last=0;
   const subs=[];
   const cat=a=>{ let n=0; a.forEach(p=>n+=p.length); const r=new Uint8Array(n); let i=0; a.forEach(p=>{ r.set(p,i); i+=p.length; }); return r; };
   const u16=n=>new Uint8Array([(n>>8)&255,n&255]);
@@ -649,7 +649,7 @@ function Relay(url,o){
       if(o.will){ flags|=0x04; pay.push(str(o.will.topic),bin(o.will.msg)); }
       raw(pkt(0x10,cat([str("MQTT"),new Uint8Array([4,flags]),u16(30),...pay])));
     };
-    w.onmessage=e=>{ if(ws!==w) return; buf=cat([buf,new Uint8Array(e.data)]); parse(); };
+    w.onmessage=e=>{ if(ws!==w) return; last=Date.now(); buf=cat([buf,new Uint8Array(e.data)]); parse(); };
     w.onclose=w.onerror=()=>{ if(ws===w) drop(); };
   }
   function parse(){
@@ -663,7 +663,9 @@ function Relay(url,o){
         clearTimeout(cto);
         if(body[1]!==0){ try{ ws.close(); }catch(e){} return; }
         up=true; subs.forEach(sendSub);
-        clearInterval(ping); ping=setInterval(()=>raw(new Uint8Array([0xC0,0])),20000);
+        // пинг каждые 8 с; если от сервера 25 с ни звука — соединение «мёртвое» (мобильный интернет рвёт его молча): рвём и переподключаемся
+        clearInterval(ping); last=Date.now();
+        ping=setInterval(()=>{ if(Date.now()-last>25000){ const w=ws; drop(); try{ w&&w.close(); }catch(e){} return; } raw(new Uint8Array([0xC0,0])); },8000);
         o.onUp&&o.onUp();
       } else if(t===3){
         const qos=(h>>1)&3, tl=(body[0]<<8)|body[1], topic=td.decode(body.subarray(2,2+tl));
@@ -888,6 +890,8 @@ const Host=(()=>{
       onMsg:(topic,bytes)=>{ inQ=inQ.then(()=>Crypt.dec(K,bytes)).then(onRelay).catch(()=>{}); }
     }));
     relays.forEach(r=>r.subscribe(T+"up"));
+    // страховка: раз в 5 с заново рассылаем текущее состояние — застрявший телефон сам догонит игру
+    clearInterval(initPeer.beat); initPeer.beat=setInterval(()=>{ if(room&&relays.some(r=>r.up)) relaySend(T+"all",{type:"state",vm:phoneVM(view())},true); },5000);
     waitTimer=setTimeout(()=>{ if(peerState!=="on"){ peerWhy="не удаётся подключиться к серверам связи. Проверьте интернет, выключите VPN или блокировщик рекламы"; paintConn(); } },12000);
   }
   function onRelay(m){
@@ -912,11 +916,16 @@ const Host=(()=>{
       conns.forEach((o,k)=>{ if(k!==conn.peer&&o.player===i){ o.player=null; try{ o.conn.send({type:"kicked"}); }catch(e){} } });
       c.player=i; conn.send({type:"joined",idx:i}); renderScores(); push(); return;
     }
+    // пульт перезагружался или телефон переподключился — узнаём участницу по имени, приложенному к сообщению
+    if(c.player==null&&typeof d.name==="string"){
+      const j=S.players.findIndex(p=>p.name===d.name);
+      if(j>=0){ c.player=j; conn.send({type:"joined",idx:j}); renderScores(); push(); }
+    }
     const i=c.player; if(i==null) return;
     let text=String(d.text??"").slice(0,200).trim();
     if(d.type==="answer"&&Q&&d.qid===Q.qid&&Q.stage==="question"){
       if(Q.answerer!=null&&Q.answerer!==i) return;
-      if(Q.answers.some(a=>a.i===i)) return;
+      if(Q.answers.some(a=>a.i===i)){ conn.send({type:"got",qid:Q.qid}); return; } // повтор — просто подтверждаем ещё раз
       let opt=null;
       if(hasOpts(Q.q)){ opt=Number.isInteger(d.opt)&&d.opt>=0&&d.opt<Q.q.options.length?d.opt:null; if(opt==null) return; text=LETTERS[opt]+" · "+Q.q.options[opt]; }
       if(!text) return;
@@ -1365,44 +1374,57 @@ const Phone=(()=>{
     if(!key){ setStatus("Старая ссылка. Отсканируйте QR-код с экрана ещё раз.",true); return; }
     try{ myId=sessionStorage.getItem("svoi-pid-"+rid); }catch(e){}
     if(!myId){ myId="p"+Math.random().toString(36).slice(2,10); try{ sessionStorage.setItem("svoi-pid-"+rid,myId); }catch(e){} }
-    Crypt.key(key).then(k=>{ K=k; tryBroker(0); }).catch(()=>setStatus("Ссылка повреждена. Отсканируйте QR-код ещё раз.",true));
-    setInterval(()=>{ if(relay&&relay.up) pub({type:"ping"}); },15000);
-    document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&relay&&relay.up) pub({type:"hello"}); });
+    Crypt.key(key).then(k=>{ K=k; connectAll(); }).catch(()=>setStatus("Ссылка повреждена. Отсканируйте QR-код ещё раз.",true));
+    setInterval(()=>{ if(anyUp()) pub({type:"ping"}); },15000);
+    setInterval(resendPending,3000);
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&anyUp()){ pub({type:"hello"}); const n=lget(MEKEY()); if(n) pub({type:"join",name:n}); resendPending(); } });
+  }
+  // Ответ считается доставленным только когда пульт прислал «got». До этого повторяем каждые 3 с (пульт дубли игнорирует).
+  function resendPending(){
+    if(!anyUp()) return;
+    Object.keys(sent).forEach(k=>{
+      if(!k.startsWith("msg:")) return;
+      const qid=k.slice(4), s=sent[qid];
+      if(typeof s==="string"&&s.startsWith("pending:")){
+        const live=(VM&&VM.q&&VM.q.qid===qid)||((qid==="fbet"||qid==="fans")&&VM&&VM.final);
+        if(live) pub(sent[k]); else delete sent[k];
+      } else delete sent[k];
+    });
   }
   function saveSent(){ lset("svoi-sent-"+hostId,JSON.stringify(sent)); }
   function setStatus(t,err){ status=t; statusErr=!!err; render(); }
-  function pub(msg){ const r=relay; if(!r||!r.up) return false; msg=Object.assign({},msg,{from:myId}); outQ=outQ.then(()=>Crypt.enc(K,msg)).then(b=>r.publish(T+"up",b)).catch(()=>{}); return true; }
-  async function tryBroker(i){
-    try{ relay&&relay.close(); }catch(e){}
-    clearTimeout(upTimer); clearTimeout(hostTimer);
-    setStatus(i? "Пробуем другой сервер…" : "Подключаемся…", i>0);
-    const will=await Crypt.enc(K,{type:"bye",from:myId});
-    const r=Relay(BROKERS[i%BROKERS.length],{
-      clientId:"svp-"+myId+Math.random().toString(36).slice(2,5), will:{topic:T+"up",msg:will},
-      onUp:()=>{
-        if(relay!==r) return; clearTimeout(upTimer);
-        if(!gotHost) setStatus("Ищем пульт ведущей…",false);
-        pub({type:"hello"}); const n=lget(MEKEY()); if(n) pub({type:"join",name:n});
-        clearTimeout(hostTimer);
-        hostTimer=setTimeout(()=>{ if(relay===r&&!gotHost) setStatus("Пульт ведущей не отвечает. Проверьте, что пульт открыт, — ждём…",true); },8000);
-      },
-      onDown:()=>{
-        if(relay!==r) return; setStatus("Связь пропала. Переподключаемся…",true);
-        clearTimeout(upTimer); upTimer=setTimeout(()=>{ if(relay===r&&!r.up) tryBroker(i+1); },10000);
-      },
-      onMsg:(topic,bytes)=>{
-        if(relay!==r) return;
-        inQ=inQ.then(()=>Crypt.dec(K,bytes)).then(m=>{
-          if(topic.endsWith("/d/"+myId)&&!gotHost){ gotHost=true; clearTimeout(hostTimer); }
-          if(gotHost&&status!=="На связи") setStatus("На связи",false);
-          onHost(m);
-        }).catch(()=>{});
-      }
+  // Телефон держит связь сразу через ВСЕ серверы: если один молча отвалился, сообщения идут через другой.
+  let relays=[], lastHost=0;
+  const anyUp=()=>relays.some(r=>r.up);
+  function pub(msg){ if(!anyUp()) return false; const nm=lget(MEKEY()); msg=Object.assign(nm&&msg.type!=="join"?{name:nm}:{},msg,{from:myId}); outQ=outQ.then(()=>Crypt.enc(K,msg)).then(b=>relays.forEach(r=>r.up&&r.publish(T+"up",b))).catch(()=>{}); return true; }
+  async function connectAll(){
+    setStatus("Подключаемся…",false);
+    relays=BROKERS.map(url=>{
+      const r=Relay(url,{
+        clientId:"svp-"+myId+Math.random().toString(36).slice(2,5),
+        onUp:()=>{
+          if(!gotHost) setStatus("Ищем пульт ведущей…",false);
+          pub({type:"hello"}); const n=lget(MEKEY()); if(n) pub({type:"join",name:n});
+          resendPending();
+          clearTimeout(hostTimer);
+          hostTimer=setTimeout(()=>{ if(!gotHost) setStatus("Пульт ведущей не отвечает. Проверьте, что пульт открыт, — ждём…",true); },8000);
+        },
+        onDown:()=>{ if(!anyUp()) setStatus("Связь пропала. Переподключаемся…",true); },
+        onMsg:(topic,bytes)=>{
+          inQ=inQ.then(()=>Crypt.dec(K,bytes)).then(m=>{
+            if(!gotHost&&(topic.endsWith("/d/"+myId)||m.type==="state")){ gotHost=true; clearTimeout(hostTimer); }
+            lastHost=Date.now();
+            if(gotHost&&status!=="На связи") setStatus("На связи",false);
+            onHost(m);
+          }).catch(()=>{});
+        }
+      });
+      r.subscribe(T+"all"); r.subscribe(T+"d/"+myId);
+      return r;
     });
-    relay=r; gotHost=false;
-    r.subscribe(T+"all"); r.subscribe(T+"d/"+myId);
-    // сервер не ответил за 10 секунд — пробуем запасной
-    upTimer=setTimeout(()=>{ if(relay===r&&!r.up) tryBroker(i+1); },10000);
+    relay=relays[0];
+    // пульт шлёт состояние каждые 5 с; если 20 с тишина — честно говорим, что связи нет
+    setInterval(()=>{ if(gotHost&&Date.now()-lastHost>20000) setStatus("Нет связи с пультом. Переподключаемся… Если долго — отвечайте в чат Zoom",true); },5000);
   }
   function onHost(m){
     if(!m||typeof m!=="object") return;
@@ -1415,7 +1437,7 @@ const Phone=(()=>{
     }
     else if(m.type==="joined"){ me=m.idx; render(); }
     else if(m.type==="kicked"){ me=null; try{ localStorage.removeItem(MEKEY()); }catch(e){} render(); }
-    else if(m.type==="got"){ sent[m.qid]=sent[m.qid]||true; saveSent(); render(); }
+    else if(m.type==="got"){ const s=sent[m.qid]; sent[m.qid]=typeof s==="string"?s.replace(/^pending:/,"ok:"):(s||true); delete sent["msg:"+m.qid]; saveSent(); render(); }
     else if(m.type==="timer"){ paintTimer(m.left,m.total); if(VM) VM.timer={left:m.left,total:m.total}; }
   }
   function sendHost(msg){ return pub(msg); }
@@ -1448,22 +1470,24 @@ const Phone=(()=>{
     root.querySelectorAll("button[data-opt]").forEach(b=>b.onclick=()=>{
       const q=VM&&VM.q; if(!q||sent[q.qid]) return;
       const k=+b.dataset.opt;
-      if(sendHost({type:"answer",qid:q.qid,opt:k})){ sent[q.qid]="pending:"+LETTERS[k]+" · "+q.options[k]; sent["opt:"+q.qid]=k; saveSent(); render(); }
-      else setStatus("Не отправилось — нет связи. Напишите ответ в чат Zoom.",true);
+      queue(q.qid,{type:"answer",qid:q.qid,opt:k},LETTERS[k]+" · "+q.options[k]); sent["opt:"+q.qid]=k; saveSent(); render();
     });
   }
+  // Ставим ответ в очередь: отправляем сразу и повторяем, пока пульт не подтвердит («got»).
+  function queue(qid,msg,label){ sent[qid]="pending:"+label; sent["msg:"+qid]=msg; saveSent(); sendHost(msg); }
   function submit(form){
     const kind=form.dataset.kind, qid=form.dataset.qid, inp=form.querySelector("input");
     const v=inp.value.trim(); if(!v) return;
-    let ok=false;
-    if(kind==="answer") ok=sendHost({type:"answer",qid,text:v});
-    if(kind==="bid") ok=sendHost({type:"bid",qid,amount:+v});
-    if(kind==="fbet") ok=sendHost({type:"fbet",amount:+v});
-    if(kind==="fans") ok=sendHost({type:"fans",text:v});
-    if(ok){ sent[qid]="pending:"+v; saveSent(); render(); }
-    else setStatus("Не отправилось — нет связи. Напишите ответ в чат Zoom.",true);
+    if(kind==="answer") queue(qid,{type:"answer",qid,text:v},v);
+    if(kind==="bid") queue(qid,{type:"bid",qid,amount:+v},v);
+    if(kind==="fbet") queue(qid,{type:"fbet",amount:+v},v);
+    if(kind==="fans") queue(qid,{type:"fans",text:v},v);
+    render();
   }
-  function sentBadge(qid,label){ const s=sent[qid]; if(!s) return ""; const v=typeof s==="string"?s.replace(/^pending:/,""):""; return `<div class="ok-badge">✓ ${label}${v?": «"+esc(v)+"»":""}</div>`; }
+  const isPending=qid=>typeof sent[qid]==="string"&&sent[qid].startsWith("pending:");
+  function sentBadge(qid,label){ const s=sent[qid]; if(!s) return ""; const v=typeof s==="string"?s.replace(/^(pending|ok):/,""):"";
+    if(isPending(qid)) return `<div class="ok-badge" style="background:#fff4cf;color:#7a5200">⏳ Отправляем…${v?" «"+esc(v)+"»":""}<br><small style="font-weight:400">Если не подтвердится за полминуты — напишите ответ в чат Zoom</small></div>`;
+    return `<div class="ok-badge">✓ ${label==="Ответ отправлен"?"Пульт получил ответ":label}${v?": «"+esc(v)+"»":""}</div>`; }
   function gameHTML(){
     const V=VM, myScore=V.players[me].score;
     if(V.podium){
@@ -1514,7 +1538,7 @@ const Phone=(()=>{
     }
     if(q.options){
       const done=!!sent[q.qid];
-      return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${done?optsHTML(q.options,{mine:mineOpt})+`<div class="ok-badge">✓ Ответ отправлен</div>`:optsHTML(q.options,{clickable:true})+`<p class="muted" style="font-size:13px">Одна попытка. Баллы получат все, кто ответит верно, а самая быстрая — вдвое больше и выберет следующий вопрос.</p>`}</div>`;
+      return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${done?optsHTML(q.options,{mine:mineOpt})+sentBadge(q.qid,"Ответ отправлен"):optsHTML(q.options,{clickable:true})+`<p class="muted" style="font-size:13px">Одна попытка. Баллы получат все, кто ответит верно, а самая быстрая — вдвое больше и выберет следующий вопрос.</p>`}</div>`;
     }
     return `<div class="ph-card">${head}<span class="ph-timer" data-phtimer></span>${sentBadge(q.qid,"Ответ отправлен")||`<form data-kind="answer" data-qid="${esc(q.qid)}"><input id="ans" type="text" maxlength="200" placeholder="Ваш ответ" aria-label="Ответ" autocomplete="off" enterkeyhint="send"><div style="height:10px"></div><button class="btn gold">Отправить</button></form><p class="muted" style="font-size:13px">Одна попытка. Баллы получат все, кто ответит верно, а самая быстрая — вдвое больше и выберет следующий вопрос.</p>`}</div>`;
   }
